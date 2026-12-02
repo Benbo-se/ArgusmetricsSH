@@ -10,12 +10,12 @@ from typing import Optional, Dict, List, Tuple
 from zoneinfo import ZoneInfo
 from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
-from sqlalchemy import func, and_, case, distinct, or_, select
+from sqlalchemy import func, and_, case, distinct, select
 
 from app.models.pageview import Pageview
 from app.models.website import Website
 from app.services.traffic_sources import classify_channel, own_referrer_regex
-from app.services.filters import PAGE_PATH, FilterSet, counted, left_out
+from app.services.filters import PAGE_PATH, FilterSet, counted, engaged_row, left_out
 from app.services.visitor_dimensions import dimension_reports
 from app.utils.date_helpers import (
     DEFAULT_TIMEZONE, as_utc, hour_start, local_date, sql_local_day, sql_local_hour,
@@ -331,9 +331,7 @@ class AnalyticsQueryService:
             # whether any such report exists in the period, so the page can
             # call the number what it is.
             engaged_visitors, engagement_reported = self.db.query(
-                func.count(distinct(Pageview.visitor_hash)).filter(
-                    or_(Pageview.engaged.is_(True), Pageview.scroll_depth.isnot(None))
-                ),
+                func.count(distinct(Pageview.visitor_hash)).filter(engaged_row()),
                 func.bool_or(Pageview.engaged),
             ).filter(
                 and_(*base_conditions)
