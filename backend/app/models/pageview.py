@@ -5,7 +5,7 @@ Scaling note: When pageview volume exceeds ~50M rows/year, consider
 PostgreSQL native table partitioning (PARTITION BY RANGE on timestamp),
 or TimescaleDB hypertables (the bundled image ships the extension).
 """
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Index, Text, text
+from sqlalchemy import Boolean, Column, Integer, String, DateTime, ForeignKey, Index, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import func
 from app.database import Base
@@ -43,6 +43,8 @@ class Pageview(Base):
         properties: Custom key-value properties (JSONB) for segmentation
         traffic_class: NULL for ordinary traffic, 'datacenter' when the
             address belonged to a hosting provider at the time of the visit
+        engaged: True when the tracker reported that someone touched the
+            page; NULL when no report came
     """
 
     __tablename__ = "pageviews"
@@ -107,6 +109,14 @@ class Pageview(Base):
     # app/services/filters.py). No index: no query selects on it alone, it
     # only narrows a scan already bounded by website and time.
     traffic_class = Column(String(16), nullable=True)
+
+    # Whether anyone did anything here (#298). The tracker reports it once,
+    # at the first key, pointer, touch or scroll on a visible page, and that
+    # is all it reports: one bit, with nothing about what was done. NULL means
+    # no report came, which is an automated visit, a tab opened and never
+    # looked at, and every row older than the column. Never false: nothing
+    # ever reports that a person was absent.
+    engaged = Column(Boolean, nullable=True)
 
     # Composite indexes for common query patterns
     __table_args__ = (

@@ -10,10 +10,23 @@
 {% from "dashboard/_stat_tile.html" import stat_tile with context %}
 {% set c = stats.comparison %}
 
+{# Under the count, how many of them did anything (#298). A week of 1,196
+   visitors of whom 14 touched the page is a different week from the one the
+   large number describes, and this is where that is said. Called "engaged"
+   once the tracker's own report is in the period, and "scrolled" before
+   that, because scrolling is then all there is to go on. #}
+{% set visitors = stats.unique_visitors | default(0) %}
+{% if visitors and stats.engaged_visitors is defined %}
+    {% set engaged_note = (stats.engaged_visitors | format_number) ~ (" engaged" if stats.engagement_reported else " scrolled") %}
+    {% set engaged_hint = "Visitors who pressed a key, moved a pointer, touched the screen or scrolled. The others opened a page and did nothing that was seen, which is also what automated traffic does."
+        if stats.engagement_reported else
+        "Visitors who scrolled. Whether anyone touched the page at all is reported by the tracker from the day it was updated; before that, scrolling is the only sign." %}
+{% endif %}
 {{ stat_tile("Unique Visitors",
-             stats.unique_visitors | default(0) | format_number,
+             visitors | format_number,
              c.visitors_change if c else none,
-             hint="Distinct visitors, counted from a hash that is rebuilt daily and never stored") }}
+             hint="Distinct visitors, counted from a hash that is rebuilt daily and never stored",
+             note=engaged_note, note_hint=engaged_hint) }}
 
 {{ stat_tile("Visits",
              stats.total_visits | default(0) | format_number,

@@ -25,6 +25,7 @@ from app.services.token_service import TokenService
 from app.services.alert_service import AlertService
 from app.schemas.analytics import (
     ScrollDepthRequest,
+    EngagedRequest,
     PageviewTrackRequest,
     PageviewTrackResponse,
     DashboardStatsResponse,
@@ -670,6 +671,58 @@ async def get_realtime_stats(
 # ============================================
 # GOAL TRACKING ENDPOINTS
 # ============================================
+
+
+@router.post("/track-engaged", status_code=status.HTTP_200_OK,
+             dependencies=[Depends(check_track_rate_limit), Depends(use_tracking_context)])
+async def track_engaged(
+    request: Request,
+    body: EngagedRequest,
+    analytics_service: AnalyticsService = Depends(get_analytics_service),
+):
+    """Note that someone touched the page, on a pageview already recorded.
+
+    Sent once per pageview, at the first key, pointer, touch or scroll on a
+    visible page (#298). Not counted against the monthly limit, and refused
+    for the same reasons a pageview is, so nothing arrives here that was not
+    recorded there.
+
+    Answers 200 when no row matched: the pageview may have been refused, or
+    be older than the half hour the report may reach back.
+    """
+    client_ip = get_client_ip(request)
+    user_agent = get_user_agent(request)
+
+    async def tell(outcome, detail=None):
+        await _tell_debug_console(
+            analytics_service.db, body.tracking_code, "engaged", body.path,
+            client_ip, user_agent, outcome, detail, {},
+        )
+
+    if dnt_requested(request):
+        await tell("skipped", "Do Not Track")
+        return {"success": True, "message": "Tracking skipped (DNT)"}
+
+    bot = bot_reason(user_agent) or hosting_reason(
+        analytics_service.db, body.tracking_code, client_ip
+    )
+    if bot:
+        await tell("skipped", bot)
+        return {"success": True, "message": "Tracking skipped (Bot)"}
+
+    success, message = analytics_service.mark_engaged(
+        tracking_code=body.tracking_code,
+        path=body.path,
+        ip_address=client_ip,
+        user_agent=user_agent,
+    )
+
+    await tell("recorded" if success else "refused", None if success else message)
+
+    if not success:
+        raise HTTPException(status_code=_failure_status(message), detail=message)
+
+    return {"success": True, "message": message}
 
 
 @router.post("/track-scroll", status_code=status.HTTP_200_OK,

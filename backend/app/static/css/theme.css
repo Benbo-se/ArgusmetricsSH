@@ -270,6 +270,13 @@ body {
     text-transform: uppercase;
     color: var(--text-muted);
 }
+/* The figure that qualifies the one above it. */
+.stat-tile .stat-note {
+    margin-top: .35rem;
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+}
 .stat-delta {
     display: inline-flex;
     align-items: center;

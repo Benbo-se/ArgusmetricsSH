@@ -10,7 +10,7 @@ from typing import Optional, Dict, List, Tuple
 from zoneinfo import ZoneInfo
 from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
-from sqlalchemy import func, and_, case, distinct, select
+from sqlalchemy import func, and_, case, distinct, or_, select
 
 from app.models.pageview import Pageview
 from app.models.website import Website
@@ -324,6 +324,21 @@ class AnalyticsQueryService:
                 and_(*base_conditions)
             ).scalar()
 
+            # How many of them did anything (#298). A visitor counts when
+            # the tracker reported a key, a pointer or a touch on one of
+            # their pageviews, or a scroll depth, which is all that rows
+            # older than that report have to go on. The second value says
+            # whether any such report exists in the period, so the page can
+            # call the number what it is.
+            engaged_visitors, engagement_reported = self.db.query(
+                func.count(distinct(Pageview.visitor_hash)).filter(
+                    or_(Pageview.engaged.is_(True), Pageview.scroll_depth.isnot(None))
+                ),
+                func.bool_or(Pageview.engaged),
+            ).filter(
+                and_(*base_conditions)
+            ).one()
+
             # Top pages
             # avg_scroll comes along for free: it is the same grouping, and
             # the column has been written on every pageview since the tracker
@@ -480,6 +495,8 @@ class AnalyticsQueryService:
             stats = {
                 "total_pageviews": total_pageviews or 0,
                 "unique_visitors": unique_visitors or 0,
+                "engaged_visitors": engaged_visitors or 0,
+                "engagement_reported": bool(engagement_reported),
                 **visit_stats,
                 "avg_scroll_depth": (
                     round(float(avg_scroll_depth))

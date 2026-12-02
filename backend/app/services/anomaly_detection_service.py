@@ -295,14 +295,16 @@ class AnomalyDetectionService:
     ) -> Tuple[int, int]:
         """How many visitors a period had, and how many of them did nothing.
 
-        Nothing means one pageview and no scroll depth on it: the page was
-        opened and that was all. It is counted per visitor inside the period,
+        Nothing means one pageview, no scroll depth on it and no report from
+        the tracker that anyone touched the page: it was opened and that was
+        all. It is counted per visitor inside the period,
         from columns every row already has, so it follows nobody over time.
         """
         per_visitor = (
             self.db.query(
                 func.count(Pageview.id).label("views"),
                 func.max(Pageview.scroll_depth).label("depth"),
+                func.bool_or(Pageview.engaged).label("engaged"),
             )
             .filter(
                 Pageview.website_id == website_id,
@@ -316,7 +318,11 @@ class AnomalyDetectionService:
         row = self.db.query(
             func.count().label("visitors"),
             func.count().filter(
-                and_(per_visitor.c.views == 1, per_visitor.c.depth.is_(None))
+                and_(
+                    per_visitor.c.views == 1,
+                    per_visitor.c.depth.is_(None),
+                    per_visitor.c.engaged.isnot(True),
+                )
             ).label("idle"),
         ).select_from(per_visitor).one()
         return int(row.visitors or 0), int(row.idle or 0)
@@ -376,7 +382,7 @@ class AnomalyDetectionService:
             )
             message = (
                 f"{visitors:,} visitors in {label}, {growth}. "
-                f"{idle_share:.0%} of them opened one page and left without scrolling, "
+                f"{idle_share:.0%} of them opened one page and did nothing on it, "
                 "which is what automated traffic looks like."
             )
             if countries:
