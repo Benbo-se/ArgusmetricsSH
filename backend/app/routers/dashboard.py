@@ -1007,6 +1007,10 @@ async def website_stats_basic_partial(
     return templates.TemplateResponse(request, "dashboard/_stats_basic.html", {
         "stats": stats,
         "compare_mode": mode or "",
+        # The visitors tile leaves its engaged line out when the page is
+        # already filtered on it.
+        "active_filters": filters.dimensions(),
+        "tiles_can_filter": True,
     })
 
 

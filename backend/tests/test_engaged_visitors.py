@@ -208,3 +208,69 @@ def test_a_surge_of_people_who_touch_the_page_is_not_automated(db, website):
     _rows(db, wid, "readers", 120, engaged=True, days_ago=2)
 
     assert AnomalyDetectionService(db).detect_idle_surge(wid) is None
+
+
+class TestShowingOnlyThem:
+    """The line under the visitors is also the way to the people behind it."""
+
+    def test_the_filter_keeps_those_who_did_something(self, db, website):
+        from app.services.filters import FilterSet
+
+        wid = website["id"]
+        _rows(db, wid, "touched", 3, engaged=True)
+        _rows(db, wid, "scrolled", 2, depth=40)
+        _rows(db, wid, "nothing", 14)
+        now = datetime.now(timezone.utc)
+        service = AnalyticsService(db)
+
+        def visitors(**filters):
+            return service.get_dashboard_stats(
+                website_id=wid, start_date=now - timedelta(days=7), end_date=now,
+                filters=FilterSet.of(**filters),
+            )["unique_visitors"]
+
+        assert visitors(engagement="engaged") == 5
+        assert visitors(engagement__not="engaged") == 14
+        assert visitors(engagement="anything else") == 0, (
+            "a mistyped value showed the whole site as if it were filtered"
+        )
+
+    def test_the_line_is_a_button_that_applies_it(self, db, website, owner_client):
+        wid = website["id"]
+        _rows(db, wid, "touched", 3, engaged=True)
+        _rows(db, wid, "nothing", 7)
+
+        tiles = owner_client.get(f"/dashboard/website/{wid}/stats-basic?range=7d").text
+
+        assert 'data-filter="engagement" data-value="engaged"' in tiles
+
+    def test_filtered_on_it_the_line_has_nothing_to_add(self, db, website, owner_client):
+        wid = website["id"]
+        _rows(db, wid, "touched", 3, engaged=True)
+        _rows(db, wid, "nothing", 7)
+
+        tiles = owner_client.get(
+            f"/dashboard/website/{wid}/stats-basic?range=7d&engagement=engaged"
+        ).text
+
+        assert ">3<" in tiles.replace(" ", "").replace("\n", "")
+        assert "stat-note" not in tiles
+
+    def test_the_page_shows_it_as_a_filter_that_can_be_removed(self, db, website, owner_client):
+        wid = website["id"]
+        _rows(db, wid, "touched", 3, engaged=True)
+
+        page = owner_client.get(f"/dashboard/website/{wid}?range=7d&engagement=engaged").text
+
+        assert 'data-filter="engagement"' in page
+        assert "Engagement" in page
+
+    def test_the_shared_page_shows_the_line_and_cannot_filter(self, db, client, shared_website):
+        wid = shared_website["id"]
+        _rows(db, wid, "touched", 3, engaged=True)
+        _rows(db, wid, "nothing", 7)
+
+        page = client.get(f"/public/{shared_website['share_token']}").text
+
+        assert "<strong>3</strong> engaged" in page
+        assert "data-filter=" not in page

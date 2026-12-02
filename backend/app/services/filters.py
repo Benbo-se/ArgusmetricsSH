@@ -148,6 +148,27 @@ def _screen(value: str, contains: bool):
     return visitor_dimensions.screen_condition(value)
 
 
+#: The one value the engagement filter takes.
+ENGAGED = "engaged"
+
+
+def engaged_row():
+    """A pageview somebody did something on (#298).
+
+    The tracker's report that a key, a pointer or a touch happened, or a
+    scroll depth, which is the only sign rows older than that report carry.
+    One definition, for the count beside the visitors and for the filter
+    that shows only them, so the two cannot come to disagree.
+    """
+    return or_(Pageview.engaged.is_(True), Pageview.scroll_depth.isnot(None))
+
+
+def _engagement(value: str, contains: bool):
+    # Anything but the one word matches nothing, rather than everything: an
+    # address somebody mistyped should not quietly show the whole site.
+    return engaged_row() if value == ENGAGED else false()
+
+
 @dataclass(frozen=True)
 class Dimension:
     """Something a pageview can be filtered on."""
@@ -180,6 +201,9 @@ DIMENSIONS: Dict[str, Dimension] = {
         Dimension("os", "Operating system", _text(Pageview.os, unknown=True)),
         Dimension("os_version", "OS version", _pair("os_version")),
         Dimension("screen", "Screen size", _screen, _EXACT),
+        # "Engagement is engaged" shows the visitors who touched a page, and
+        # "is not" the ones who opened one and did nothing.
+        Dimension("engagement", "Engagement", _engagement, _EXACT),
     )
 }
 

@@ -255,6 +255,7 @@
              class="contents">
             {# Included rather than repeated: this markup used to exist here
                and again in the partial, and the two copies drifted. #}
+            {% set tiles_can_filter = true %}
             {% include "dashboard/_stats_basic.html" %}
         </div>
 

@@ -114,9 +114,10 @@ class TestAValueNeverBecomesSql:
         for operator in DIMENSIONS[name].operators:
             compiled = _compiled(Filter(name, operator, self.HOSTILE).condition())
             assert "OR '1'" not in str(compiled), (name, operator)
-            if name != "screen":
+            if name not in ("screen", "engagement"):
                 # A screen size that is not the start of a range matches
-                # nothing and so binds nothing.
+                # nothing and so binds nothing. Engagement compares the
+                # value in Python and never hands it to the database.
                 assert any(
                     isinstance(v, str) and "OR '1'" in v for v in compiled.params.values()
                 ), (name, operator)

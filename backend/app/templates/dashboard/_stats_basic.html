@@ -16,7 +16,12 @@
    once the tracker's own report is in the period, and "scrolled" before
    that, because scrolling is then all there is to go on. #}
 {% set visitors = stats.unique_visitors | default(0) %}
-{% if visitors and stats.engaged_visitors is defined %}
+{# Not when the page is already filtered on it: every visitor shown is then
+   engaged, or none is, and the line would repeat the number above it. #}
+{# The line is a button only where the page says it can filter: the owner's
+   page does, and the shared page, which is read-only, does not. #}
+{% set by_engagement = (active_filters or {}).get("engagement") %}
+{% if visitors and stats.engaged_visitors is defined and not by_engagement %}
     {% set engaged_figure = stats.engaged_visitors | format_number %}
     {% set engaged_note = "engaged" if stats.engagement_reported else "scrolled" %}
     {# Fewer than one in seven, among enough visitors for that to mean
@@ -33,7 +38,8 @@
              c.visitors_change if c else none,
              hint="Distinct visitors, counted from a hash that is rebuilt daily and never stored",
              note=engaged_note, note_figure=engaged_figure,
-             note_hint=engaged_hint, note_warns=engaged_warns) }}
+             note_hint=engaged_hint, note_warns=engaged_warns,
+             note_filter=("engagement" if tiles_can_filter else none), note_value="engaged") }}
 
 {{ stat_tile("Visits",
              stats.total_visits | default(0) | format_number,
