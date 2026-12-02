@@ -1642,6 +1642,140 @@ document.addEventListener('alpine:init', () => {
         },
     }))
 
+    /**
+     * API tokens on the settings page: the list, minting one, deleting one.
+     *
+     * The token itself exists in this component for as long as the page is
+     * open and nowhere else. The server keeps a hash.
+     */
+    Alpine.data('apiTokens', () => ({
+        websiteId: '',
+        tokens: [],
+        loaded: false,
+        name: '',
+        scope: 'read',
+        saving: false,
+        errorMessage: '',
+        createdToken: '',
+        createdName: '',
+
+        get chosenName() { return modelFor(this, 'name') },
+        get chosenScope() { return modelFor(this, 'scope') },
+
+        get hasTokens() { return this.tokens.length > 0 },
+        get hasNoTokens() { return this.loaded && this.tokens.length === 0 },
+        get hasCreated() { return !!this.createdToken },
+        get hasError() { return !!this.errorMessage },
+        get isSaving() { return this.saving },
+        get isNotSaving() { return !this.saving },
+        get saveClass() {
+            return this.saving
+                ? 'bg-gray-400 cursor-not-allowed'
+                : 'bg-blue-600 hover:bg-blue-700'
+        },
+
+        init() {
+            this.websiteId = this.$el.dataset.websiteId
+            this.load()
+        },
+
+        async load() {
+            try {
+                const response = await fetch(
+                    `/api/v1/analytics/tokens/${this.websiteId}`,
+                    { credentials: 'same-origin' },
+                )
+                if (response.ok) this.tokens = await response.json()
+            } catch (error) {
+                console.error('Error loading API tokens:', error)
+            } finally {
+                this.loaded = true
+            }
+        },
+
+        async create() {
+            if (this.saving || !this.name.trim()) return
+            this.saving = true
+            this.errorMessage = ''
+            try {
+                const response = await fetch(
+                    `/api/v1/analytics/tokens?website_id=${this.websiteId}`,
+                    {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name: this.name.trim(), scope: this.scope }),
+                    },
+                )
+                const data = await response.json()
+                if (!response.ok) {
+                    this.errorMessage =
+                        data.message || data.detail || 'Could not create the token'
+                    return
+                }
+                this.createdToken = data.token
+                this.createdName = data.name
+                this.name = ''
+                await this.load()
+            } catch (error) {
+                console.error('Error creating an API token:', error)
+                this.errorMessage = 'Network error. Please try again.'
+            } finally {
+                this.saving = false
+            }
+        },
+
+        async removeToken(id) {
+            this.errorMessage = ''
+            try {
+                const response = await fetch(
+                    `/api/v1/analytics/tokens/${id}?website_id=${this.websiteId}`,
+                    { method: 'DELETE', credentials: 'same-origin' },
+                )
+                if (!response.ok) {
+                    const data = await response.json()
+                    this.errorMessage =
+                        data.message || data.detail || 'Could not delete the token'
+                    return
+                }
+                await this.load()
+            } catch (error) {
+                console.error('Error deleting an API token:', error)
+                this.errorMessage = 'Network error. Please try again.'
+            }
+        },
+    }))
+
+    /** One token in the list. Prefixed getters for the reason teamMemberRow's are. */
+    Alpine.data('apiTokenRow', () => ({
+        asking: false,
+
+        get rowName() { return this.token.name },
+        get kindLabel() {
+            return this.token.scope === 'events' ? 'Sends events' : 'Reads statistics'
+        },
+        get kindClass() {
+            return this.token.scope === 'events' ? 'is-events' : 'is-read'
+        },
+        get createdAt() {
+            return new Date(this.token.created_at).toLocaleDateString()
+        },
+        get lastUsed() {
+            return this.token.last_used_at
+                ? 'last used ' + new Date(this.token.last_used_at).toLocaleDateString()
+                : 'never used'
+        },
+        get isAsking() { return this.asking },
+        get isNotAsking() { return !this.asking },
+
+        ask() { this.asking = true },
+        keep() { this.asking = false },
+        confirmDelete() {
+            this.asking = false
+            this.removeToken(this.token.id)
+        },
+    }))
+
     Alpine.data('trafficAlerts', () => ({
         alertsOn: false,
         spikeThreshold: 2.0,

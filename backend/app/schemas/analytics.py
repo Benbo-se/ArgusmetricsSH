@@ -7,7 +7,7 @@ Defines request and response models for:
 - Realtime analytics
 """
 from pydantic import BaseModel, Field, field_validator
-from typing import Optional, Dict, List, Any
+from typing import Optional, Dict, List, Any, Literal
 from datetime import datetime
 
 # Limits for custom-event / goal-conversion ``properties`` payloads. These cap
@@ -749,6 +749,13 @@ class ApiTokenCreate(BaseModel):
         max_length=255,
         example="Production Server"
     )
+    scope: Literal["read", "events"] = Field(
+        default="read",
+        description=(
+            "What the token may do: 'read' reads this website's statistics, "
+            "'events' sends events through the server API and reads nothing."
+        ),
+    )
 
 
 class ApiTokenResponse(BaseModel):
@@ -763,6 +770,7 @@ class ApiTokenResponse(BaseModel):
     """
     id: int
     name: str
+    scope: str = "read"
     token: Optional[str] = Field(None, description="Only shown once on creation")
     created_at: datetime
 
@@ -782,6 +790,7 @@ class ApiTokenListItem(BaseModel):
     """
     id: int
     name: str
+    scope: str = "read"
     created_at: datetime
     last_used_at: Optional[datetime] = None
 

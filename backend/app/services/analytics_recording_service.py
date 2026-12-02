@@ -521,9 +521,16 @@ class AnalyticsRecordingService:
         event_name: str,
         properties: Optional[Dict],
         ip_address: str,
-        user_agent: str
+        user_agent: str,
+        visitor_hash: Optional[str] = None,
     ) -> Tuple[bool, str]:
-        """Record a custom event with optional properties."""
+        """Record a custom event with optional properties.
+
+        `visitor_hash` is for the server API, when an event arrives without a
+        visitor's address and user agent: an order confirmed by a payment
+        provider's webhook has neither. The caller then supplies the hash,
+        and nothing is guessed about a device or a country nobody told us.
+        """
         logger.info(f"Recording custom event: tracking_code={tracking_code}, event={event_name}")
 
         try:
@@ -552,10 +559,11 @@ class AnalyticsRecordingService:
                 )
                 return False, "Domain not verified"
 
-            visitor_hash = self._generate_visitor_hash(ip_address, user_agent, website.domain)
-            device_type = self._detect_device_type(None, user_agent)
-            browser = self._detect_browser(user_agent)
-            country = self._get_country_from_ip(ip_address)
+            if visitor_hash is None:
+                visitor_hash = self._generate_visitor_hash(ip_address, user_agent, website.domain)
+            device_type = self._detect_device_type(None, user_agent) if user_agent else None
+            browser = self._detect_browser(user_agent) if user_agent else None
+            country = self._get_country_from_ip(ip_address) if ip_address else None
 
             path = properties.get('path') if properties else None
             referrer = properties.get('referrer') if properties else None
