@@ -2729,6 +2729,7 @@ document.addEventListener('alpine:init', () => {
                 bot_attack: 'Bot Attack',
                 geographic_anomaly: 'Geographic Anomaly',
                 referrer_spam: 'Referrer Spam',
+                idle_surge: 'Automated Traffic',
             }[this.anomaly.type] || this.anomaly.type
         },
         get hasPageviews() { return !!this.anomaly.current_pageviews },

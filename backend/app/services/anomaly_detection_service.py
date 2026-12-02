@@ -6,6 +6,7 @@ Detects unusual patterns in analytics data:
 - Geographic anomalies
 - Bot attacks
 - Referrer spam
+- A surge of visitors who do nothing (#298)
 """
 import logging
 from datetime import datetime, timedelta, timezone
@@ -19,6 +20,15 @@ from app.models.website import Website
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
+
+# A surge of visitors who do nothing (#298). All three have to hold.
+#: How many times the earlier period's visitors the later one must reach.
+SURGE_FACTOR = 3.0
+#: Below this many visitors a tripling is a handful of people, not a pattern.
+SURGE_MIN_VISITORS = 50
+#: The share of them that opened one page and never scrolled. An ordinary
+#: site sits around a half; the flood this was written after sat at 0.99.
+SURGE_IDLE_SHARE = 0.85
 
 
 class AnomalyDetectionService:
@@ -280,6 +290,110 @@ class AnomalyDetectionService:
 
         return None
 
+    def _visitors_and_idle(
+        self, website_id: int, start: datetime, end: datetime
+    ) -> Tuple[int, int]:
+        """How many visitors a period had, and how many of them did nothing.
+
+        Nothing means one pageview and no scroll depth on it: the page was
+        opened and that was all. It is counted per visitor inside the period,
+        from columns every row already has, so it follows nobody over time.
+        """
+        per_visitor = (
+            self.db.query(
+                func.count(Pageview.id).label("views"),
+                func.max(Pageview.scroll_depth).label("depth"),
+            )
+            .filter(
+                Pageview.website_id == website_id,
+                counted(website_id),
+                Pageview.timestamp >= start,
+                Pageview.timestamp < end,
+            )
+            .group_by(Pageview.visitor_hash)
+            .subquery()
+        )
+        row = self.db.query(
+            func.count().label("visitors"),
+            func.count().filter(
+                and_(per_visitor.c.views == 1, per_visitor.c.depth.is_(None))
+            ).label("idle"),
+        ).select_from(per_visitor).one()
+        return int(row.visitors or 0), int(row.idle or 0)
+
+    def detect_idle_surge(self, website_id: int) -> Optional[Dict]:
+        """Many more visitors than before, nearly all of whom did nothing.
+
+        The other checks look at the hour that is running, so traffic that
+        arrives evenly, a few an hour from addresses used once each, passes
+        every one of them while the week's total grows twentyfold. This one
+        compares whole periods: the last seven days with the seven before,
+        and the last day with an average day of the week before it, so that
+        it speaks on the first day and is still speaking on the seventh.
+
+        Growth alone is not a finding. A site that is linked from somewhere
+        grows like this too, and its readers scroll and click on. It is the
+        two together that mean automated traffic.
+        """
+        now = datetime.now(timezone.utc)
+        day, week = timedelta(days=1), timedelta(days=7)
+        periods = (
+            # (what to call it, start, earlier start, earlier end, days in the earlier one)
+            ("the last 7 days", now - week, now - 2 * week, now - week, 1),
+            ("the last 24 hours", now - day, now - day - week, now - day, 7),
+        )
+        for label, start, earlier_start, earlier_end, divisor in periods:
+            visitors, idle = self._visitors_and_idle(website_id, start, now)
+            if visitors < SURGE_MIN_VISITORS:
+                continue
+            idle_share = idle / visitors
+            if idle_share < SURGE_IDLE_SHARE:
+                continue
+            earlier, _ = self._visitors_and_idle(website_id, earlier_start, earlier_end)
+            usual = earlier / divisor
+            # A site with no history cannot triple, and fifty idle visitors
+            # out of nowhere are worth saying. One stands in for none.
+            if visitors < SURGE_FACTOR * max(usual, 1.0):
+                continue
+
+            countries = [
+                row.country
+                for row in self.db.query(Pageview.country)
+                .filter(
+                    Pageview.website_id == website_id,
+                    counted(website_id),
+                    Pageview.timestamp >= start,
+                    Pageview.country.isnot(None),
+                )
+                .group_by(Pageview.country)
+                .order_by(func.count(func.distinct(Pageview.visitor_hash)).desc(), Pageview.country)
+                .limit(3)
+            ]
+            before = "the 7 days before" if divisor == 1 else "a usual day"
+            growth = (
+                f"{visitors / usual:.0f} times {before} ({round(usual):,})"
+                if usual >= 1 else f"up from almost none on {before}"
+            )
+            message = (
+                f"{visitors:,} visitors in {label}, {growth}. "
+                f"{idle_share:.0%} of them opened one page and left without scrolling, "
+                "which is what automated traffic looks like."
+            )
+            if countries:
+                message += f" Most came from {', '.join(countries)}."
+            return {
+                'type': 'idle_surge',
+                'severity': 'high',
+                'period': label,
+                'visitors': visitors,
+                'usual_visitors': round(usual, 1),
+                'idle_share': round(idle_share, 3),
+                'countries': countries,
+                'message': message,
+                'timestamp': now.isoformat(),
+            }
+        return None
+
     def run_all_detections(
         self,
         website_id: int,
@@ -299,6 +413,7 @@ class AnomalyDetectionService:
 
         # Run all detection methods
         detections = [
+            self.detect_idle_surge(website_id),
             self.detect_traffic_spike(website_id),
             self.detect_geographic_anomaly(website_id),
             self.detect_bot_attack(website_id),
