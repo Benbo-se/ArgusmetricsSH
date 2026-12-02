@@ -135,6 +135,9 @@
                         <a href="#api" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
                             API Reference
                         </a>
+                        <a href="#server-events" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
+                            Events from Your Server
+                        </a>
                         <a href="#mcp" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
                             AI Assistants (MCP)
                         </a>
@@ -1230,6 +1233,278 @@ argus.trackEcommerce('purchase', {
 
                         <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Server-Side Tracking (API)</h3>
                         <p class="text-gray-700 mb-4">
+                            An order is often only certain on your server, once the payment has gone through. Send it from there with the <a href="#server-events" class="text-blue-600 hover:underline">event API for servers</a>: it takes the same fields as <code>trackPurchase</code>, and when you pass the visitor's address and user agent along, the order lands on the same visitor as the pageviews, so a campaign filter finds it.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">What You See in the Dashboard</h3>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li><strong>UTM Campaigns</strong>: Table showing source, medium, campaign name, and visitor count</li>
+                            <li><strong>Traffic Channels</strong>: Chart breaking down Paid, Organic Search, Direct, Social, Email, AI Assistants and Referral traffic</li>
+                            <li><strong>Goals</strong>: Combine with conversion goals to see which campaigns actually convert</li>
+                        </ul>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Combining with Goals</h3>
+                        <p class="text-gray-700 mb-4">
+                            Set up a conversion goal (e.g., "signup") and then check the UTM Campaigns section to see which ad campaigns are driving actual conversions, not just clicks.
+                        </p>
+
+                        <div class="bg-yellow-50 border-l-4 border-yellow-600 p-4 mb-4">
+                            <p class="text-sm text-yellow-900">
+                                <strong>Note:</strong> Argusmetrics does not support retargeting pixels (Meta Pixel, Google Tag, etc.) since these require third-party cookies and cross-site tracking. We track <em>which campaigns bring traffic and conversions</em>, but we don't feed data back to ad platforms for retargeting.
+                            </p>
+                        </div>
+                    </section>
+
+                    <!-- Outbound Links -->
+                    <section id="outbound-links" class="mb-12">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Outbound Link Tracking</h2>
+                        <p class="text-gray-700 mb-4">
+                            Argusmetrics automatically tracks clicks on external links. No configuration needed!
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">What Gets Tracked</h3>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li>Links to different domains (e.g., yoursite.com → google.com)</li>
+                            <li>Links with <code>target="_blank"</code></li>
+                            <li>HTTP and HTTPS links only</li>
+                        </ul>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Excluding Domains</h3>
+                        <p class="text-gray-700 mb-4">
+                            To exclude certain domains from tracking (e.g., your own subdomains):
+                        </p>
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-4 overflow-x-auto">
+                            <pre><code>&lt;script
+  defer
+  data-tracking-code="YOUR_CODE"
+  data-api-endpoint="https://your-argusmetrics-instance.com/api/v1/analytics/track"
+  data-exclude-outbound="stripe.com,paypal.com"
+  src="https://your-argusmetrics-instance.com/static/tracker.min.js"
+&gt;&lt;/script&gt;</code></pre>
+                        </div>
+                    </section>
+
+                    <!-- Excluding pages -->
+                    <section id="excluding-pages" class="mb-12">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Excluding Pages</h2>
+                        <p class="text-gray-700 mb-4">
+                            Some pages should not be in the statistics at all: an admin area, where your own staff's clicks would drown the visitors', or a page whose address carries a one-time link.
+                        </p>
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-4 overflow-x-auto">
+                            <pre><code>&lt;script
+  defer
+  data-tracking-code="YOUR_CODE"
+  data-exclude-paths="/admin, /activate/*"
+  src="https://your-argusmetrics-instance.com/static/tracker.min.js"
+&gt;&lt;/script&gt;</code></pre>
+                        </div>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li>Nothing is sent from a matching page: no pageview, no event, no scroll depth.</li>
+                            <li>A pattern without a star is that page and everything under it: <code>/admin</code> covers <code>/admin/users</code>, not <code>/administrator</code>.</li>
+                            <li>A star stands for anything, slashes included.</li>
+                            <li>It works in a single-page app too, where the script is already loaded when the visitor gets there.</li>
+                        </ul>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Tokens in the Path</h3>
+                        <p class="text-gray-700 mb-4">
+                            Many applications put a secret in the path itself, as in <code>/reset-password/&lt;token&gt;</code>. A part of a path that looks like one (a UUID, a long hex or base64 string) is sent as <code>:token</code>, in the page's own path and in the referrer, so it is never stored as a page name.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            This is a guess made from the shape of the text. It is a safety net, not a guarantee: a short token can slip through. For pages you know carry one, exclude them as above. If your real page names look like tokens and you want them kept, set <code>data-mask-path-tokens="false"</code>.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">The Script on a Page More Than Once</h3>
+                        <p class="text-gray-700 mb-4">
+                            The script starts once per page. A second copy, from a tag manager firing twice or a router that renders the tag again on each navigation, does nothing, so page views are not counted double.
+                        </p>
+                    </section>
+
+                    <!-- Traffic from hosting providers -->
+                    <section id="hosting-traffic" class="mb-12">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Crawlers & Hosting Traffic</h2>
+                        <p class="text-gray-700 mb-4">
+                            A crawler that says what it is in its user agent is refused, by the script and again by the server. Many do not say: they run a real browser, execute JavaScript and send an ordinary Chrome user agent, and nothing in the request tells them from a visitor. What does tell them apart is where they run, which is in a rented server and not on a home or mobile connection.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            So each pageview's address is checked against the networks of hosting providers: Amazon, Google Cloud, Microsoft, DigitalOcean, OVH, Hetzner, Alibaba, Tencent and about forty more. A pageview from one of them is stored with a label and left out of every number: totals, graphs, top lists, the live view, exports, email reports and public dashboards. The address is not stored and neither is the provider; the label is one word.
+                        </p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li>The dashboard says how many pageviews were left out of the range you are looking at, when there are any.</li>
+                            <li>Nothing else follows from a labelled pageview: no funnel step, and nothing counted against a monthly limit.</li>
+                            <li>Custom events, goals, ecommerce events and scroll depth from those addresses are not recorded at all.</li>
+                        </ul>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">It Is a Guess</h3>
+                        <p class="text-gray-700 mb-4">
+                            The list says which network an address belongs to, not who is using it. A person browsing through a VPN, a company proxy or a remote desktop hosted at one of these providers is left out exactly as a crawler is. And a crawler on a home connection, or at a provider that is not listed, is still counted. It removes the bulk, not all of it.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            Some networks are deliberately not on the list although crawlers come from them, because real people do too: Cloudflare, Akamai and Fastly carry iCloud Private Relay and Cloudflare WARP, and Google's and Apple's own networks carry their consumer services.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Turning It Off for a Website</h3>
+                        <p class="text-gray-700 mb-4">
+                            If your real audience reaches you through such a network, an owner or admin can turn the exclusion off under the website's Settings, in the section Traffic From Hosting Providers. The reports then include the labelled pageviews, the earlier ones as well, and it can be turned back on. Events and funnel steps that were not recorded while it was on do not come back.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            The same applies if you send events from your own backend, as in the server-side ecommerce example below: a backend usually runs at a hosting provider, so those events are left out unless the exclusion is off for that website.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">If You Host It Yourself</h3>
+                        <p class="text-gray-700 mb-4">
+                            The address ranges come from the public-domain file at <code>iptoasn.com</code>, which your server fetches once a week. No visitor address is sent anywhere: the file is downloaded and the lookup happens on your machine. Load it the first time with <code>./argus networks refresh</code>; until then nothing is labelled. Set <code>DATACENTER_FILTER=false</code> to turn both the download and the labelling off.
+                        </p>
+                    </section>
+
+                    <!-- 404 Tracking -->
+                    <section id="404-tracking" class="mb-12">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">404 Error Tracking</h2>
+                        <p class="text-gray-700 mb-4">
+                            Find and fix broken links by reporting 404 errors from your own error page.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Setup</h3>
+                        <p class="text-gray-700 mb-4">
+                            Add this code to your 404 error page:
+                        </p>
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-4 overflow-x-auto">
+                            <pre><code>&lt;script&gt;
+  if (window.argus) {
+    window.argus.trackEvent('404 Error', {
+      path: window.location.pathname,
+      referrer: document.referrer || 'direct'
+    });
+  }
+&lt;/script&gt;</code></pre>
+                        </div>
+
+                        <p class="text-gray-700 mb-4">
+                            404 errors will appear in your dashboard's "404 Errors" section with:
+                        </p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
+                            <li>Broken URL path</li>
+                            <li>Number of times accessed</li>
+                            <li>Referrer (where visitors came from)</li>
+                            <li>Last seen timestamp</li>
+                        </ul>
+                    </section>
+
+                    <!-- Ecommerce Analytics -->
+                    <section id="ecommerce" class="mb-12">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Ecommerce Analytics</h2>
+                        <p class="text-gray-700 mb-4">
+                            Track revenue, products, and conversion funnels with built-in ecommerce analytics. Perfect for SaaS, Shopify, WooCommerce, and any online store.
+                        </p>
+
+                        <div class="bg-green-50 border-l-4 border-green-600 p-4 mb-6">
+                            <p class="text-sm text-green-900">
+                                <strong>No extra setup needed.</strong> The tracking script already includes <code class="bg-green-100 px-1 rounded">trackEcommerce()</code>. Just call it at the right moments in your checkout flow.
+                            </p>
+                        </div>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Event Types</h3>
+                        <p class="text-gray-700 mb-4">
+                            Track the full customer journey with 8 event types:
+                        </p>
+                        <div class="overflow-x-auto mb-6">
+                            <table class="min-w-full text-sm">
+                                <thead>
+                                    <tr class="bg-gray-100">
+                                        <th class="text-left px-4 py-2 font-semibold">Event</th>
+                                        <th class="text-left px-4 py-2 font-semibold">When to use</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-200">
+                                    <tr><td class="px-4 py-2"><code>view_item</code></td><td class="px-4 py-2">Visitor views a product page</td></tr>
+                                    <tr><td class="px-4 py-2"><code>add_to_cart</code></td><td class="px-4 py-2">Product added to cart</td></tr>
+                                    <tr><td class="px-4 py-2"><code>remove_from_cart</code></td><td class="px-4 py-2">Product removed from cart</td></tr>
+                                    <tr><td class="px-4 py-2"><code>begin_checkout</code></td><td class="px-4 py-2">Checkout process started</td></tr>
+                                    <tr><td class="px-4 py-2"><code>add_payment_info</code></td><td class="px-4 py-2">Payment details entered</td></tr>
+                                    <tr><td class="px-4 py-2"><code>add_shipping_info</code></td><td class="px-4 py-2">Shipping details entered</td></tr>
+                                    <tr><td class="px-4 py-2"><code>purchase</code></td><td class="px-4 py-2">Purchase completed</td></tr>
+                                    <tr><td class="px-4 py-2"><code>refund</code></td><td class="px-4 py-2">Refund processed</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Track a Purchase</h3>
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-4 overflow-x-auto">
+                            <pre><code>window.argus.trackEcommerce('purchase', {
+  transaction_id: 'order-123',
+  revenue: 99.99,
+  currency: 'USD',
+  tax: 8.00,
+  shipping: 5.99,
+  product_name: 'Pro Plan',
+  product_id: 'plan_pro',
+  quantity: 1
+});</code></pre>
+                        </div>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Track Product Views</h3>
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-4 overflow-x-auto">
+                            <pre><code>window.argus.trackEcommerce('view_item', {
+  product_name: 'Pro Plan',
+  product_id: 'plan_pro',
+  price: 99.99
+});</code></pre>
+                        </div>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Track Add to Cart</h3>
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-4 overflow-x-auto">
+                            <pre><code>window.argus.trackEcommerce('add_to_cart', {
+  product_name: 'Starter Plan',
+  product_id: 'plan_starter',
+  quantity: 1,
+  price: 29.99
+});</code></pre>
+                        </div>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Full Checkout Funnel Example</h3>
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-4 overflow-x-auto">
+                            <pre><code>// 1. Product page
+argus.trackEcommerce('view_item', {
+  product_name: 'Pro Plan', product_id: 'plan_pro', price: 99.99
+});
+
+// 2. Add to cart button
+argus.trackEcommerce('add_to_cart', {
+  product_name: 'Pro Plan', product_id: 'plan_pro', quantity: 1, price: 99.99
+});
+
+// 3. Checkout page
+argus.trackEcommerce('begin_checkout', {
+  revenue: 99.99, currency: 'USD'
+});
+
+// 4. After successful payment
+argus.trackEcommerce('purchase', {
+  transaction_id: 'order-456',
+  revenue: 99.99,
+  currency: 'USD',
+  product_name: 'Pro Plan',
+  product_id: 'plan_pro'
+});</code></pre>
+                        </div>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Custom Properties</h3>
+                        <p class="text-gray-700 mb-4">
+                            Attach extra data like payment method or coupon codes:
+                        </p>
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-4 overflow-x-auto">
+                            <pre><code>argus.trackEcommerce('purchase', {
+  transaction_id: 'order-789',
+  revenue: 79.99,
+  product_name: 'Pro Plan',
+  properties: {
+    payment_method: 'credit_card',
+    coupon: 'SAVE20'
+  }
+});</code></pre>
+                        </div>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Server-Side Tracking (API)</h3>
+                        <p class="text-gray-700 mb-4">
                             You can also send ecommerce events directly from your backend. A backend at a hosting provider is treated as <a href="#hosting-traffic" class="text-blue-600 hover:underline">hosting traffic</a>, so turn that exclusion off for the website first, or the events are left out:
                         </p>
                         <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-4 overflow-x-auto">
@@ -1342,7 +1617,7 @@ Content-Type: application/json
                         </div>
 
                         <p class="text-gray-700 mb-4">
-                            A token belongs to one website and can only read. It answers 404 for every other website, including others you own.
+                            A token belongs to one website. One created to read can only read, and answers 404 for every other website, including others you own. Sending events takes a token of the other kind, see <a href="#server-events" class="text-blue-600 hover:underline">Events from Your Server</a>.
                         </p>
                         <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-6 overflow-x-auto">
                             <pre><code>GET /api/v1/analytics/stats/{website_id}?start_date=&amp;end_date=
@@ -1385,6 +1660,84 @@ Content-Type: application/json
   }
 }</code></pre>
                         </div>
+                    </section>
+
+                    <!-- Server events -->
+                    <section id="server-events" class="mb-12">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Events from Your Server</h2>
+                        <p class="text-gray-700 mb-4">
+                            The tracking script reports what happens in the browser. Some things only your server knows: that a payment went through, that an account was created, that an order was picked up. The event API lets your server report them, and say which visitor they belong to.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">The Token</h3>
+                        <p class="text-gray-700 mb-4">
+                            Create an API token of the kind <strong>Send events</strong> in your website settings. It can write events to that one website and read nothing, so it is safe to keep in a web server's environment. A token created to read statistics is refused here, and this one is refused by the statistics API.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Sending</h3>
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-6 overflow-x-auto">
+                            <pre><code>curl -X POST "https://your-argusmetrics-instance.com/api/v1/analytics/events" \
+  -H "Authorization: Bearer YOUR_EVENTS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "events": [
+      {
+        "type": "ecommerce",
+        "event_type": "purchase",
+        "transaction_id": "order-1042",
+        "revenue": 349.00,
+        "currency": "SEK",
+        "ip": "203.0.113.24",
+        "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) ..."
+      },
+      {
+        "type": "event",
+        "name": "order_confirmed",
+        "properties": { "channel": "takeaway" },
+        "ip": "203.0.113.24",
+        "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) ..."
+      }
+    ]
+  }'</code></pre>
+                        </div>
+                        <p class="text-gray-700 mb-4">
+                            A request carries 1 to 100 events. There are three types:
+                        </p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li><code>event</code>: a custom event. Needs <code>name</code>, takes <code>properties</code>. If a goal has that event name, it converts.</li>
+                            <li><code>ecommerce</code>: a shop event. Needs <code>event_type</code>, and takes the fields <code>trackPurchase</code> takes. A purchase or refund needs <code>transaction_id</code> and <code>revenue</code>, and the same <code>transaction_id</code> sent twice counts once, so a retry is safe.</li>
+                            <li><code>pageview</code>: for a site that sends none from the browser. Needs <code>path</code> and the visitor, takes <code>referrer</code>, <code>language</code>, <code>hostname</code>, <code>screen_width</code> and the <code>utm_</code> fields.</li>
+                        </ul>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Saying Who the Visitor Was</h3>
+                        <p class="text-gray-700 mb-4">
+                            <code>ip</code> and <code>user_agent</code> are the visitor's, as your server saw them on the request that led to the event. Not your server's own. They are treated exactly as the tracking script's requests are: turned into a visitor hash that changes every day, a country and a browser family, and then discarded. Neither is stored.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            Because the hash is made the same way, the event lands on the same visitor as that person's pageviews from the same day. That is what lets you filter the dashboard on a campaign and see the orders it led to. A visitor who clicked an ad on Monday and ordered on Wednesday is two visitors, as everywhere else in Argusmetrics: nothing is kept in the browser to tie the days together.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            Send both or neither. Without them, from a payment provider's webhook for instance, an event or a shop event is still recorded and counted, as a visitor of its own with no country or device. It adds to totals and revenue, and a filter on campaign, source or country will not include it. A pageview always needs its visitor.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">The Answer</h3>
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-6 overflow-x-auto">
+                            <pre><code>{
+  "recorded": 1,
+  "skipped": 1,
+  "refused": 0,
+  "results": [
+    { "status": "recorded", "detail": null },
+    { "status": "skipped", "detail": "Bot: known pattern" }
+  ]
+}</code></pre>
+                        </div>
+                        <p class="text-gray-700 mb-4">
+                            One result per event, in the order you sent them. <code>skipped</code> means the event was left out on purpose: the user agent is a crawler's, or the address belongs to a <a href="#hosting-traffic" class="text-blue-600 hover:underline">hosting provider</a>. If every event comes back skipped as a bot, you are sending your HTTP client's user agent where the visitor's goes. <code>refused</code> means it could not be recorded, for the reason given: the domain is not verified, or the account is over its monthly limit.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            A batch that is malformed is refused whole with 422, and the error says which event and which field. Fields the API does not know are an error, not ignored, so a misspelt <code>revenue</code> is caught the first time you run it. A missing or wrong token is 401. More than 600 requests a minute from one address is 429.
+                        </p>
                     </section>
 
                     <!-- MCP -->

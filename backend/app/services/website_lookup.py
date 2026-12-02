@@ -226,3 +226,31 @@ def tracking_code_exists(db: Session, tracking_code: str) -> bool:
             {"code": tracking_code},
         ).scalar()
     )
+
+
+@dataclass(frozen=True)
+class EventTokenWebsite:
+    """What an events token unlocks: one website to write to."""
+
+    website_id: int
+    tracking_code: str
+
+
+def resolve_event_token(db: Session, token_hash: str) -> Optional[EventTokenWebsite]:
+    """The website behind an events token, or None.
+
+    Answers only for a token minted to send events, on a website that is
+    active. A read token is unknown here, as an events token is unknown to
+    resolve_api_token. The function also notes that the token was used.
+    """
+    row = db.execute(
+        text(
+            "SELECT website_id, tracking_code FROM argus_resolve_event_token(:hash)"
+        ),
+        {"hash": token_hash},
+    ).first()
+
+    if row is None:
+        return None
+
+    return EventTokenWebsite(website_id=row.website_id, tracking_code=row.tracking_code)

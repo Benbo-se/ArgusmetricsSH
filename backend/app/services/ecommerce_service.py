@@ -145,7 +145,8 @@ class EcommerceService:
         utm_medium: Optional[str] = None,
         utm_campaign: Optional[str] = None,
         utm_content: Optional[str] = None,
-        utm_term: Optional[str] = None
+        utm_term: Optional[str] = None,
+        visitor_hash: Optional[str] = None,
     ) -> Tuple[bool, str, Optional[int]]:
         """
         Record an e-commerce event.
@@ -174,6 +175,9 @@ class EcommerceService:
             utm_campaign: UTM campaign
             utm_content: UTM content
             utm_term: UTM term
+            visitor_hash: Used as it is when given, for a server-side event
+                that arrives without a visitor's address and user agent.
+                Device, browser and country are then left empty, not guessed.
 
         Returns:
             Tuple[bool, str, Optional[int]]: (success, message, event_id)
@@ -209,14 +213,15 @@ class EcommerceService:
                 return False, "Domain not verified. Please verify domain ownership via DNS before tracking.", None
 
             # Generate visitor hash
-            visitor_hash = self._generate_visitor_hash(ip_address, user_agent, website.domain)
+            if visitor_hash is None:
+                visitor_hash = self._generate_visitor_hash(ip_address, user_agent, website.domain)
 
             # Detect device type and browser
-            device_type = self._detect_device_type(user_agent)
-            browser = self._detect_browser(user_agent)
+            device_type = self._detect_device_type(user_agent) if user_agent else None
+            browser = self._detect_browser(user_agent) if user_agent else None
 
             # Get country from IP
-            country = self._get_country_from_ip(ip_address)
+            country = self._get_country_from_ip(ip_address) if ip_address else None
 
             # Create e-commerce event record
             ecommerce_event = EcommerceEvent(

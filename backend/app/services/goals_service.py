@@ -74,7 +74,10 @@ def goal_conversion_stats(
         goal_id: {
             "conversions": conversions,
             "converters": converters,
-            "rate": round(converters / visitors * 100, 1) if visitors else 0.0,
+            # Held at 100: a conversion the server API reported without a
+            # visitor is a converter no pageview counted, and enough of them
+            # would otherwise make more converters than visitors.
+            "rate": min(round(converters / visitors * 100, 1), 100.0) if visitors else 0.0,
         }
         for goal_id, conversions, converters in rows
     }
@@ -132,9 +135,13 @@ class GoalsService:
         tracking_code: str,
         event_name: str,
         ip_address: str,
-        user_agent: str
+        user_agent: str,
+        visitor_hash: Optional[str] = None,
     ) -> Tuple[bool, str]:
-        """Record a goal conversion event."""
+        """Record a goal conversion event.
+
+        `visitor_hash`, when given, is used as it is: see record_custom_event.
+        """
         logger.info(f"Recording goal conversion: tracking_code={tracking_code}, event={event_name}")
 
         try:
@@ -163,7 +170,8 @@ class GoalsService:
                 )
                 return False, "Domain not verified"
 
-            visitor_hash = self._generate_visitor_hash(ip_address, user_agent, website.domain)
+            if visitor_hash is None:
+                visitor_hash = self._generate_visitor_hash(ip_address, user_agent, website.domain)
 
             goal = self.db.query(Goal).filter(
                 Goal.website_id == website.id,

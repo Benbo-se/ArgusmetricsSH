@@ -540,7 +540,7 @@ async def sitemap_xml():
 
 
 # Import and include routers
-from app.routers import waitlist, auth, websites, analytics, dashboard, websocket, dashboard_password, email_reports, revenue, funnels, anomaly, annotations, account, mcp_endpoint
+from app.routers import waitlist, auth, websites, analytics, dashboard, websocket, dashboard_password, email_reports, revenue, funnels, anomaly, annotations, account, mcp_endpoint, server_events
 
 app.include_router(
     auth.router,
@@ -564,6 +564,14 @@ app.include_router(
     analytics.router,
     prefix=f"{settings.API_V1_PREFIX}/analytics",
     tags=["Analytics"],
+)
+
+# The event API for servers: POST /api/v1/analytics/events, authenticated
+# with a website's events token.
+app.include_router(
+    server_events.router,
+    prefix=f"{settings.API_V1_PREFIX}/analytics",
+    tags=["Server events"],
 )
 
 # Include revenue router

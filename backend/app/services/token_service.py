@@ -46,7 +46,8 @@ class TokenService:
     def create_token(
         self,
         website_id: int,
-        name: str
+        name: str,
+        scope: str = ApiToken.SCOPE_READ,
     ) -> Optional[Tuple[ApiToken, str]]:
         """
         Create a new API token for a website.
@@ -56,12 +57,17 @@ class TokenService:
         Args:
             website_id: Website ID
             name: Human-readable token name
+            scope: 'read' for the statistics, 'events' for the server API
 
         Returns:
             Tuple of (ApiToken object, raw token string) or None on error
             The raw token is only returned once on creation
         """
         logger.info(f"Creating API token: website_id={website_id}, name={name}")
+
+        if scope not in ApiToken.SCOPES:
+            logger.warning(f"Refusing API token with unknown scope: {scope!r}")
+            return None
 
         try:
             # Generate secure random token (64 characters URL-safe)
@@ -73,6 +79,7 @@ class TokenService:
                 website_id=website_id,
                 name=name,
                 token=token_hash,
+                scope=scope,
                 created_at=datetime.utcnow()
             )
 
@@ -106,7 +113,8 @@ class TokenService:
             # Hash input token and look up by hash
             token_hash = self.hash_token(token)
             api_token = self.db.query(ApiToken).filter(
-                ApiToken.token == token_hash
+                ApiToken.token == token_hash,
+                ApiToken.scope == ApiToken.SCOPE_READ,
             ).first()
 
             if not api_token:

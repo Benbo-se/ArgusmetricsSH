@@ -283,7 +283,8 @@ async def get_current_user_or_token(
                 set_rls_context(db, context="user", user_email=user.email)
 
                 token_obj = db.query(ApiToken).filter(
-                    ApiToken.token == token_hash
+                    ApiToken.token == token_hash,
+                    ApiToken.scope == ApiToken.SCOPE_READ,
                 ).first()
                 if token_obj:
                     token_obj.last_used_at = datetime.now(timezone.utc)
@@ -1300,7 +1301,7 @@ async def create_api_token(
         )
 
     # Create token
-    result = token_service.create_token(website_id, token_data.name)
+    result = token_service.create_token(website_id, token_data.name, token_data.scope)
     if not result:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to create token")
 

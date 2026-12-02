@@ -71,6 +71,14 @@ export default defineConfig({
       dependencies: ['auth'],
     },
     {
+      // The settings page's API tokens, from minting one to it no longer
+      // working. Needs a browser for the page and a plain client for the
+      // token, which is how the two are used.
+      name: 'apitokens',
+      testMatch: /apitokens\.spec\.ts/,
+      dependencies: ['auth'],
+    },
+    {
       name: 'localhost',
       testMatch: /localhost\.spec\.ts/,
       dependencies: ['auth'],

@@ -467,6 +467,65 @@ body {
 .settings-nav a[aria-current="true"] { color: var(--brand-500); background: var(--brand-50); }
 /* Land below the sticky row, not under it. */
 .settings-section { scroll-margin-top: 4.5rem; }
+/* API tokens. The list is a ledger: one line a token, what it may do beside
+   its name, the destructive word quiet until it is asked for. */
+.token-list { border-top: 1px solid var(--border-subtle); }
+.token-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    padding: .7rem 0;
+    border-bottom: 1px solid var(--border-subtle);
+}
+.token-kind {
+    border-radius: 99px;
+    padding: .1rem .55rem;
+    font-size: .7rem;
+    font-weight: 600;
+    letter-spacing: .01em;
+}
+.token-kind.is-read { color: var(--brand-500); background: var(--brand-50); }
+.token-kind.is-events { color: var(--warn); background: var(--warn-soft); }
+.token-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: .6rem;
+    padding: .75rem .85rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+.token-choice:hover { border-color: var(--border-strong); }
+.token-choice:has(input:checked) { border-color: var(--brand-500); background: var(--brand-50); }
+/* Takes the row to itself on a phone, where beside the button it would be
+   too narrow to read what was typed. */
+.token-name-field { flex: 1 1 100%; }
+@media (min-width: 640px) { .token-name-field { flex: 1 1 14rem; } }
+/* The one moment the token exists on screen. */
+.token-created {
+    padding: .85rem 1rem;
+    border: 1px solid var(--ok);
+    border-radius: var(--radius);
+    background: var(--ok-soft);
+    color: var(--text-primary);
+}
+.token-created-value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem;
+    margin-top: .5rem;
+}
+.token-created-value code {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: .8rem;
+    user-select: all;
+}
 .settings-details dt {
     font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
     color: var(--text-muted);
