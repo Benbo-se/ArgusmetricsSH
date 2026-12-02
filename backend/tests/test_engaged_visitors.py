@@ -179,8 +179,9 @@ class TestTheNumberBesideTheVisitors:
         tiles = owner_client.get(f"/dashboard/website/{wid}/stats-basic?range=7d").text
 
         assert "1,253" in tiles
-        assert "3 engaged" in tiles
+        assert "<strong>3</strong> engaged" in tiles
         assert "scrolled</p>" not in tiles
+        assert "is-warning" in tiles, "3 of 1,253 contradicts the number above it"
 
     def test_the_tile_calls_scrolling_scrolling(self, db, website, owner_client):
         wid = website["id"]
@@ -189,8 +190,9 @@ class TestTheNumberBesideTheVisitors:
 
         tiles = owner_client.get(f"/dashboard/website/{wid}/stats-basic?range=7d").text
 
-        assert "4 scrolled" in tiles
+        assert "<strong>4</strong> scrolled" in tiles
         assert "engaged</p>" not in tiles
+        assert "is-warning" not in tiles, "not scrolling is not a sign of anything"
 
     def test_an_empty_period_has_nothing_to_qualify(self, db, website, owner_client):
         tiles = owner_client.get(f"/dashboard/website/{website['id']}/stats-basic?range=7d").text

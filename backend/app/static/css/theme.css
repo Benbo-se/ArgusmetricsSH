@@ -277,6 +277,9 @@ body {
     font-variant-numeric: tabular-nums;
     color: var(--text-muted);
 }
+.stat-tile .stat-note strong { font-weight: 600; color: var(--text-primary); }
+.stat-tile .stat-note.is-warning,
+.stat-tile .stat-note.is-warning strong { color: var(--warn); }
 .stat-delta {
     display: inline-flex;
     align-items: center;
