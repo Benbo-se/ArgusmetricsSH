@@ -443,6 +443,14 @@ class DashboardStatsResponse(BaseModel):
         description="Number of unique visitors in period",
         ge=0
     )
+    engaged_visitors: Optional[int] = Field(
+        None,
+        description=(
+            "Visitors who did something on a page: a key, a pointer, a touch "
+            "or a scroll. The rest opened a page and nothing more was seen."
+        ),
+        ge=0
+    )
     top_pages: List[TopPageItem] = Field(
         default_factory=list,
         description="List of top viewed pages"
@@ -969,6 +977,18 @@ class CustomEventDetail(BaseModel):
     unique_users: int
     events: List[CustomEventResponse] = Field(default_factory=list)
     property_breakdown: List[PropertyBreakdownItem] = Field(default_factory=list)
+
+
+class EngagedRequest(BaseModel):
+    """Completing a pageview with the fact that someone touched the page.
+
+    The request is the whole message: there is no value to send. Like the
+    scroll depth it carries no visitor identifier, and the row is found by
+    recomputing the hash from the request itself.
+    """
+
+    tracking_code: str = Field(..., description="The website's tracking code")
+    path: str = Field(..., description="The path the report belongs to")
 
 
 class ScrollDepthRequest(BaseModel):

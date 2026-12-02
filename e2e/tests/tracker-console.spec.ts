@@ -311,6 +311,72 @@ test.describe('The tracker is silent in the console', () => {
 
         expect(depths.map(d => d.path), 'back button').toEqual(['/old', '/new']);
     });
+
+    /**
+     * Automated traffic opens pages and touches nothing. The tracker says
+     * when somebody did, once per pageview, and that is what the dashboard
+     * counts as an engaged visitor (#298). Three things have to hold for the
+     * number to mean anything: a page nobody touches reports nothing, an
+     * event a script made up reports nothing, and a person reports once
+     * however much they do.
+     */
+    test('a touch is reported once per pageview, and only when a person made it', async ({ page }) => {
+        const trackerJs = readFileSync('../backend/app/static/tracker.min.js', 'utf8');
+        await page.route('http://shop.test/tracker.min.js', route =>
+            route.fulfill({ contentType: 'application/javascript', body: trackerJs }));
+        await page.route('http://shop.test/api/**', route =>
+            route.fulfill({ status: 200, body: '{"success":true}' }));
+        await page.route(/^http:\/\/shop\.test\/(old|new)$/, route => route.fulfill({
+            contentType: 'text/html',
+            body: `<!doctype html><html><body>
+                <div style="height: 4000px">Tall enough to scroll.</div>
+                <script>
+                    Object.defineProperty(navigator, 'webdriver', { get: () => false });
+                    Object.defineProperty(navigator, 'userAgent', { get: () => ${JSON.stringify(PERSON_UA)} });
+                </script>
+                <script src="/tracker.min.js" data-tracking-code="spa-check"
+                        data-api-endpoint="http://shop.test/api/v1/analytics/track" data-track-localhost="true"></script>
+            </body></html>`,
+        }));
+        const sent: string[] = [];
+        const touched: { path: string }[] = [];
+        page.on('request', r => {
+            if (r.method() !== 'POST') return;
+            sent.push(new URL(r.url()).pathname);
+            if (r.url().endsWith('/track-engaged')) touched.push(JSON.parse(r.postData() || '{}'));
+        });
+
+        await page.goto('http://shop.test/old');
+        // What a crawler does: load, let the script run, scroll to wake the
+        // lazy images, and fire a made-up event or two.
+        await page.evaluate(() => {
+            window.scrollTo(0, 2000);
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+            document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true }));
+        });
+        await page.waitForTimeout(1400);
+
+        expect(sent, 'the pageview itself was sent, so silence below means something')
+            .toContain('/api/v1/analytics/track');
+        expect(touched, 'nobody touched anything').toEqual([]);
+
+        await page.mouse.move(120, 140);
+        await page.mouse.move(160, 180);
+        await page.keyboard.press('ArrowDown');
+        await page.waitForTimeout(300);
+
+        expect(touched, 'a person, however busy, is one report').toEqual([{ tracking_code: 'spa-check', path: '/old' }]);
+
+        // A new pageview is marked on its own, and a touch in its first
+        // second waits for the pageview to have left before it follows.
+        await page.evaluate(() => history.pushState({}, '', '/new'));
+        await page.keyboard.press('ArrowDown');
+        await page.waitForTimeout(200);
+        expect(touched.map(t => t.path), 'held back for the head start').toEqual(['/old']);
+
+        await page.waitForTimeout(1200);
+        expect(touched.map(t => t.path), 'then sent, for the new page').toEqual(['/old', '/new']);
+    });
 });
 
 /**

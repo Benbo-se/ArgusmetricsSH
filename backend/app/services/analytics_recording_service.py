@@ -221,6 +221,37 @@ class AnalyticsRecordingService:
             logger.debug(f"Scroll depth {depth} recorded for website {website.id}")
         return True, "Recorded"
 
+    def mark_engaged(
+        self,
+        tracking_code: str,
+        path: str,
+        ip_address: str,
+        user_agent: str,
+    ) -> Tuple[bool, str]:
+        """Note that someone touched the page, on a pageview already written.
+
+        The same shape as complete_scroll_depth, for the same reasons: the
+        row exists since the page loaded, it is found by recomputing the
+        visitor hash from this request, and the change goes through a
+        function that decides for itself what may change. Here that is one
+        row, from unknown to true, and never back.
+
+        Costs nothing against the monthly limit. The visit was counted when
+        the page loaded, and a visitor who is really there should not cost
+        more than one who is not.
+        """
+        website = resolve_tracking_code(self.db, tracking_code)
+        if website is None or not website.is_active or not website.is_verified:
+            return False, "Invalid tracking code"
+
+        visitor_hash = self._generate_visitor_hash(ip_address, user_agent, website.domain)
+        self.db.execute(
+            text("SELECT argus_mark_engaged(:w, :h, :p)"),
+            {"w": website.id, "h": visitor_hash, "p": path},
+        ).scalar()
+        self.db.commit()
+        return True, "Recorded"
+
     def _generate_visitor_hash(self, ip_address: str, user_agent: str, website_domain: str) -> str:
         return generate_visitor_hash(ip_address, user_agent, website_domain)
 

@@ -7,8 +7,14 @@
 
    `higher_is_better` exists for the bounce rate. Every other number here is
    good when it goes up, and an arrow that turns green because more people
-   left immediately would be worse than showing no arrow at all. #}
-{% macro stat_tile(label, value, change=None, higher_is_better=True, hint=None) %}
+   left immediately would be worse than showing no arrow at all.
+
+   `note` is one line under the number, for the figure that qualifies it: how
+   many of the visitors did anything. Its own figure is set in ink so the eye
+   finds it, and `note_warns` colours the line when that figure contradicts
+   the large one above it. #}
+{% macro stat_tile(label, value, change=None, higher_is_better=True, hint=None,
+                   note=None, note_figure=None, note_hint=None, note_warns=False) %}
 <div class="stat-tile bg-white rounded-lg shadow p-6">
     <p class="stat-label mb-2"{% if hint %} title="{{ hint }}"{% endif %}>{{ label }}</p>
     <div class="flex items-baseline gap-3">
@@ -22,5 +28,9 @@
             </span>
         {% endif %}
     </div>
+    {% if note %}
+    <p class="stat-note{% if note_warns %} is-warning{% endif %}"{% if note_hint %} title="{{ note_hint }}"{% endif %}>
+        {%- if note_figure is not none %}<strong>{{ note_figure }}</strong> {% endif %}{{ note }}</p>
+    {% endif %}
 </div>
 {% endmacro %}

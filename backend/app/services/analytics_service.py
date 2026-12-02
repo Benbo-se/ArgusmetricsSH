@@ -55,6 +55,9 @@ class AnalyticsService:
     def complete_scroll_depth(self, *args, **kwargs) -> Tuple[bool, str]:
         return self._recording.complete_scroll_depth(*args, **kwargs)
 
+    def mark_engaged(self, *args, **kwargs) -> Tuple[bool, str]:
+        return self._recording.mark_engaged(*args, **kwargs)
+
     # --- Dashboard queries ---
 
     def get_dashboard_stats(self, *args, **kwargs) -> Dict:
