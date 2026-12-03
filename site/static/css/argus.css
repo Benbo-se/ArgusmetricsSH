@@ -468,6 +468,9 @@ main > section { counter-increment: band; }
 .ledger .no { color: var(--ink-faint); }
 .ledger-more { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: 14.5px; }
 .ledger-more a { color: var(--peacock-deep); font-weight: 600; border-bottom: 1px solid currentColor; padding-bottom: 1px; }
+.band-night .ledger-more { margin-top: 30px; color: var(--night-dim); }
+.band-night .ledger-more a { color: var(--peacock); }
+.scene-note a { text-decoration: underline; text-underline-offset: 3px; }
 
 /* --- How it is built ----------------------------------------------------- */
 .built { margin-top: 48px; border-top: 1px solid var(--night-line); }

@@ -8,7 +8,7 @@ import { test, expect, Page } from '@playwright/test';
  * the part a seek cannot prove: that the clock actually runs.
  */
 
-const SCENES = 4;  // snippet, goal (in the tour, behind its tab), banner, ip
+const SCENES = 5;  // snippet, goal (in the tour, behind its tab), server, banner, ip
 
 async function scenes(page: Page) {
   return page.locator('.an-wrap');
@@ -21,7 +21,7 @@ async function frame(page: Page, index: number, t: number) {
   }, [index, t]);
 }
 
-test('all four scenes start, with nothing in the console', async ({ page }) => {
+test('all five scenes start, with nothing in the console', async ({ page }) => {
   const problems: string[] = [];
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text()); });
   page.on('pageerror', e => problems.push(e.message));
@@ -60,6 +60,17 @@ test('the frames show what the copy says', async ({ page }) => {
   await ip.evaluate((w: any) => w.__anRender(15));
   await expect(ip.locator('.nope')).toHaveText('not stored');
   await expect(ip.locator('.ai-night')).toHaveClass(/an-on/);
+
+  // Server: the purchase is stored on the visitor, and the campaign's revenue
+  // has grown by exactly the order.
+  const server = wraps.filter({ hasText: 'order-1042' });
+  await server.evaluate((w: any) => w.__anRender(3));
+  await expect(server.locator('.sv-rows tr.hot')).not.toHaveClass(/an-on/);
+  await expect(server.locator('.sv-rev b')).toHaveText('2,443 kr');
+  await server.evaluate((w: any) => w.__anRender(14));
+  await expect(server.locator('.sv-rows tr.hot')).toHaveClass(/an-on/);
+  await expect(server.locator('.sv-gone')).toHaveClass(/an-on/);
+  await expect(server.locator('.sv-rev b')).toHaveText('2,792 kr');
 });
 
 test('prefers-reduced-motion gets one still frame and no clock', async ({ page }) => {
@@ -89,10 +100,10 @@ test('the weight bars carry the measured numbers, to scale', async ({ page }) =>
   const rows = page.locator('#weight .weigh-row');
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0).locator('.num')).toContainText('155');
-  await expect(rows.nth(1).locator('.num')).toContainText('3.1');
+  await expect(rows.nth(1).locator('.num')).toContainText('3.4');
   await expect(rows.nth(1)).toHaveClass(/is-us/);
   const widths = await rows.evaluateAll((els) => els.map((el) => (el as HTMLElement).style.getPropertyValue('--w')));
-  expect(widths.slice(0, 2)).toEqual(['100%', '2.00%']);
+  expect(widths.slice(0, 2)).toEqual(['100%', '2.19%']);
   // The bar itself is as wide as it says once the section has been seen.
   await rows.nth(0).scrollIntoViewIfNeeded();
   await expect(page.locator('#weight .weigh')).toHaveClass(/is-seen/);
