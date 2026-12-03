@@ -123,6 +123,11 @@
                             <line x-show="hasNoSpark" class="site-spark-empty" x1="0" y1="35" x2="140" y2="35"/>
                         </svg>
 
+                        <p x-show="hasRevenue" class="goal-revenue" data-goal-revenue
+                           title="Orders in the period by the visitors who reached this goal, net of refunds. A visitor who reached two goals is in both.">
+                            <b x-text="rowRevenue"></b> <span x-text="rowOrders"></span>
+                        </p>
+
                         <p class="mt-3 text-xs text-gray-500">Added <span x-text="rowCreatedAt"></span></p>
                     </div>
                 </template>

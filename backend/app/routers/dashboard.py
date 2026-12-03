@@ -1197,6 +1197,11 @@ async def website_goals(
     goals = analytics_service.get_goals_list(website_id)
     activity = goal_activity(analytics_service.db, website_id, window=window, filters=filters)
     quiet = {"conversions": 0, "rate": 0.0 if activity["visitors"] else None, "spark": None}
+    # What each goal's converters went on to spend, in the currency the
+    # revenue page reports in.
+    from app.services.goals_service import goal_revenue
+    spent = goal_revenue(analytics_service.db, website_id, window.start, window.end, filters=filters)
+    nothing = {"orders": 0, "revenue": 0.0, "currency": None}
 
     # Convert goals to dict for JSON serialization
     goals_data = [
@@ -1206,6 +1211,7 @@ async def website_goals(
             "event_name": goal.event_name,
             "created_at": goal.created_at.isoformat() if goal.created_at else None,
             **activity["goals"].get(goal.id, quiet),
+            **spent.get(goal.id, nothing),
         }
         for goal in goals
     ]
