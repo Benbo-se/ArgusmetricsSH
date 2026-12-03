@@ -1,7 +1,7 @@
 /*
  * The animations on the marketing site. Engine in static/js/anim.js, scenes
  * in site-src/_anim_*.html. Every class carries a prefix (an- for the engine,
- * as-, ai-, ag-, ab- for the four scenes) so it cannot collide with Tailwind
+ * as-, ai-, ag-, ab-, sv- and the rest, one per scene) so it cannot collide with Tailwind
  * or be picked up by its content scan.
  *
  * Scenes are drawn in px on a 960x540 canvas, 520x650 on a phone (.an-m), and
@@ -181,6 +181,60 @@
 .an-m .ab-page .hero { height: 54px; margin-bottom: 8px; }
 .an-m .ab-res { bottom: 12px; padding: 8px 12px; font-size: 12px; }
 .an-m .ab-banner { padding: 10px 14px; font-size: 12px; }
+
+/* ── Scene: an order from the server (sv-) ───────────────────────────── */
+.sv-srv { left: 24px; top: 24px; width: 430px; height: 158px; overflow: hidden; }
+.sv-srv .body { padding: 8px 18px; }
+.sv-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-top: 1px solid #efeadd; font-size: 13.5px; }
+.sv-line:first-child { border-top: 0; }
+.sv-line span { color: #6f7384; }
+.sv-line b { font-weight: 700; }
+.sv-line b.an-mono { font-size: 12.5px; font-weight: 600; }
+.sv-paid { margin-left: auto; background: #dcfce7; color: #166534; }
+.sv-req { left: 24px; top: 198px; width: 430px; height: 254px; background: #0a0d16; border-color: #0a0d16; color: #d6cfbd; overflow: hidden; }
+.sv-req .an-head { color: #e3dccb; border-color: #171c2b; }
+.sv-200 { margin-left: auto; background: #14532d; color: #86efac; }
+.sv-req .lines { padding: 10px 14px; font-size: 12.5px; line-height: 1.78; white-space: nowrap; }
+.sv-req .c { color: #6f7384; }
+.sv-req .k { color: #7cc7bd; font-weight: 700; }
+.sv-req .v { color: #f0c674; }
+.sv-req .t { color: #6f7384; margin-right: 8px; }
+.sv-req .ok { color: #4ade80; font-weight: 700; }
+.sv-hash { left: 478px; top: 24px; width: 458px; height: 158px; padding: 14px 18px; }
+.sv-hash h5 { margin: 0 0 10px; font-size: 14.5px; line-height: 1.3; }
+.sv-mix { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; color: #3a3f52; }
+.sv-mix > span { background: #efeadd; border-radius: 6px; padding: 3px 8px; white-space: nowrap; }
+.sv-strike { position: relative; color: #9a9eab; margin-right: 4px; }
+.sv-strike::after { content: ''; position: absolute; left: -2px; right: -2px; top: 52%; height: 2px; background: #ef4444; border-radius: 2px; }
+.sv-out { margin-top: 12px; font-size: 13.5px; font-weight: 700; color: #085a55; min-height: 1.35em; }
+.sv-gone { margin-top: 8px; font-size: 12.5px; color: #6f7384; }
+.sv-gone b { color: #b91c1c; font-weight: 600; }
+.sv-rows { left: 478px; top: 198px; width: 458px; height: 254px; overflow: hidden; }
+.sv-rows table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.sv-rows td { padding: 10px 6px; border-bottom: 1px solid #efeadd; white-space: nowrap; }
+.sv-rows td:first-child { padding-left: 14px; color: #6f7384; }
+.sv-rows td:last-child { padding-right: 14px; text-align: right; }
+.sv-rows .camp { color: #9c6c12; font-weight: 600; }
+.sv-rows .src { color: #085a55; font-weight: 600; }
+.sv-rows tr.hot td { background: #e6f1ee; font-weight: 600; }
+.sv-rev { position: absolute; left: 0; right: 0; bottom: 0; height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px;
+  background: #151826; color: #e3dccb; font-size: 13.5px; }
+.sv-rev i { display: block; font-style: normal; font-size: 11.5px; color: #7cc7bd; font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; margin-top: 2px; }
+.sv-rev b { font-size: 26px; font-weight: 800; color: #fbf9f3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.an-m .sv-srv { left: 16px; top: 16px; width: 488px; height: 110px; }
+.an-m .sv-srv .body { padding: 4px 16px; }
+.an-m .sv-line { padding: 6px 0; }
+.an-m .sv-req { left: 16px; top: 136px; width: 488px; height: 196px; }
+.an-m .sv-req .lines { padding: 8px 14px; font-size: 12px; line-height: 1.6; }
+.an-m .sv-hash { left: 16px; top: 342px; width: 488px; height: 112px; padding: 10px 16px; }
+.an-m .sv-hash h5 { margin-bottom: 7px; font-size: 14px; }
+.an-m .sv-out { margin-top: 8px; }
+.an-m .sv-gone { margin-top: 4px; }
+.an-m .sv-rows { left: 16px; top: 464px; width: 488px; height: 126px; }
+.an-m .sv-rows .an-head { display: none; }
+.an-m .sv-rows td { padding: 7px 6px; }
+.an-m .sv-rev { height: 56px; }
+.an-m .sv-rev b { font-size: 22px; }
 
 /* ── Scene: script sizes, to scale (ax-) ─────────────────────────────── */
 .an-wrap.ax-wrap { aspect-ratio: 960 / 330; }

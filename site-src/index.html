@@ -58,11 +58,14 @@
       "featureList": [
         "Privacy-focused analytics",
         "No cookies or device identifiers",
-        "No cookies required",
         "Real-time dashboard",
         "Custom events tracking",
         "Conversion funnels",
         "Ecommerce tracking",
+        "Server-side event API",
+        "Bot and hosting-traffic filtering",
+        "Engaged visitors",
+        "AI assistant access over MCP",
         "Anomaly detection",
         "Team collaboration",
         "Public dashboard sharing",
@@ -99,7 +102,7 @@
                 <ul class="hero-proof">
                     <li><b>0</b><span>cookies set, so no consent banner</span></li>
                     <li><b>0</b><span>IP addresses stored, anywhere</span></li>
-                    <li><b>3.1 KB</b><span>the whole tracking script, gzipped</span></li>
+                    <li><b>3.4 KB</b><span>the whole tracking script, gzipped</span></li>
                 </ul>
             </div>
 
@@ -146,7 +149,7 @@
             <ul>
                 <li><b>Cookies</b>0</li>
                 <li><b>IP addresses stored</b>0</li>
-                <li><b>Script</b>3.1 KB gzipped</li>
+                <li><b>Script</b>3.4 KB gzipped</li>
                 <li><b>Licence</b>AGPL-3.0</li>
                 <li><b>Do Not Track</b>honoured, nothing written</li>
                 <li><b>Visitor hash</b>new every midnight</li>
@@ -236,22 +239,22 @@
                 <span class="eyebrow-m">What your visitors download</span>
                 <div class="with-bignum">
                     <div>
-                        <h2 class="h-section">The watchman weighs <em>2.9 kilobytes.</em></h2>
+                        <h2 class="h-section">The watchman weighs <em>3.4 kilobytes.</em></h2>
                         <p class="lead">Analytics should not be the heaviest thing on the page. These bars are to scale: the script each product asks you to embed, gzipped, over the wire.</p>
                     </div>
-                    <div class="bignum" aria-hidden="true"><b>50<i>&times;</i></b><span>lighter than the Google tag</span></div>
+                    <div class="bignum" aria-hidden="true"><b>45<i>&times;</i></b><span>lighter than the Google tag</span></div>
                 </div>
             </div>
-            <div class="weigh rise" role="img" aria-label="Bar chart, to scale: the Google tag is 155 KB over the wire, Argusmetrics 3.1 KB, Plausible 1.3 KB, gzipped, measured on 7 October 2026, Argusmetrics again on 17 November 2026.">
+            <div class="weigh rise" role="img" aria-label="Bar chart, to scale: the Google tag is 155 KB over the wire, Argusmetrics 3.4 KB, Plausible 1.3 KB, gzipped, measured on 7 October 2026, Argusmetrics again on 3 December 2026.">
                 <div class="weigh-row" style="--w:100%">
                     <div class="name">Google tag<small>gtag.js</small></div>
                     <div class="track"><div class="bar"></div></div>
                     <div class="num">155<small>KB</small></div>
                 </div>
-                <div class="weigh-row is-us" style="--w:2.00%">
+                <div class="weigh-row is-us" style="--w:2.19%">
                     <div class="name">Argusmetrics<small>tracker.min.js</small></div>
                     <div class="track"><div class="bar"></div></div>
-                    <div class="num">3.1<small>KB</small></div>
+                    <div class="num">3.4<small>KB</small></div>
                 </div>
                 <div class="weigh-row" style="--w:.83%">
                     <div class="name">Plausible<small>script.js</small></div>
@@ -259,7 +262,7 @@
                     <div class="num">1.3<small>KB</small></div>
                 </div>
             </div>
-            <p class="fineprint">Measured 7 October 2026, our own script again on 17 November 2026. About 50 times smaller than the Google tag, and yes, Plausible's is smaller still.</p>
+            <p class="fineprint">Measured 7 October 2026, our own script again on 3 December 2026. About 45 times smaller than the Google tag, and yes, Plausible's is smaller still.</p>
         </div>
     </section>
 
@@ -352,8 +355,37 @@
                     <li><b>Traffic alerts</b><span>when something moves against your baseline</span></li>
                     <li><b>All your sites at once</b><span>one combined view</span></li>
                     <li><b>A plain REST API</b><span>export, integrate, automate</span></li>
+                    <li><b>Scroll depth per page</b><span>how far down people actually read</span></li>
+                    <li><b>A time zone per site</b><span>a day is a day where the site is</span></li>
+                    <li><b>A live debug console</b><span>watch your own events arrive</span></li>
                     <li><b>WordPress and Tag Manager</b><span>published integrations</span></li>
                 </ul>
+            </div>
+        </div>
+    </section>
+
+    {# ------------------------------------------------- past the script #}
+    <section class="band-night" id="beyond">
+        <div class="seam" aria-hidden="true"></div>
+        <div class="wrap">
+            <div class="rise">
+                <span class="eyebrow-m">Past the tracking script</span>
+                <h2 class="h-section">Some things never happen <em>in a browser.</em></h2>
+                <p class="lead">A payment clears on your server. A crawler in a data centre loads your page. You ask an assistant how the week went. Argusmetrics handles all of it, and the rules about what is kept do not bend for any of them.</p>
+            </div>
+            <div class="scene rise">{% include "_anim_server.html" %}</div>
+            <p class="scene-note">An animation of what happens. The request is the real one, from <a href="/docs/#server-events">the docs</a>.</p>
+            <div class="built rise">
+                <div class="built-row"><span class="n">01</span><h3>Events from your own server</h3><p>Purchases, signups and pageviews can come from your backend, up to a hundred in a request. Pass the visitor's address and browser along and the event joins that visitor's pageviews, so a filter on a campaign shows the orders it led to. Both are reduced to the daily hash and dropped, exactly as the script's requests are. The token for it can write and read nothing.</p></div>
+                <div class="built-row"><span class="n">02</span><h3>Robots are kept out of the count</h3><p>Known crawlers are turned away, and traffic from hosting providers' networks is labelled as it arrives and left out of the statistics. It is a guess, the documentation says so, and you can switch it off per website.</p></div>
+                <div class="built-row"><span class="n">03</span><h3>Engaged visitors, not just loads</h3><p>The script reports when someone actually touches the page: a moving pointer, a tap, a key press. The dashboard shows how many of your visitors did, which is the number a headless browser does not inflate.</p></div>
+                <div class="built-row"><span class="n">04</span><h3>Ask an assistant instead</h3><p>An MCP endpoint lets Claude, or any assistant that speaks the protocol, read a website's statistics with a read-only token. It is off until you turn it on, and nothing leaves your server unless you connect something to it.</p></div>
+            </div>
+            <div class="ledger-more rise">
+                <span>How each one works:</span>
+                <a href="/docs/#server-events">Events from your server</a>
+                <a href="/docs/#hosting-traffic">Crawlers and hosting traffic</a>
+                <a href="/docs/#mcp">AI assistants</a>
             </div>
         </div>
     </section>
@@ -376,7 +408,7 @@
                     <tbody>
                         <tr><th scope="row">No cookies</th><td class="us"><span class="yes">Yes</span></td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td></tr>
                         <tr><th scope="row">No IP addresses stored</th><td class="us"><span class="yes">Yes</span></td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td></tr>
-                        <tr><th scope="row">Script size, gzipped</th><td class="us mono">3.1 KB</td><td class="mono">~155 KB</td><td class="mono">1.3 KB</td></tr>
+                        <tr><th scope="row">Script size, gzipped</th><td class="us mono">3.4 KB</td><td class="mono">~155 KB</td><td class="mono">1.3 KB</td></tr>
                         <tr><th scope="row">Custom events</th><td class="us"><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td></tr>
                         <tr><th scope="row">Team collaboration</th><td class="us"><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td>Paid only</td></tr>
                         <tr><th scope="row">Open source</th><td class="us"><span class="yes">Yes</span></td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td></tr>
@@ -413,7 +445,7 @@
             </div>
             <div class="figures rise">
                 <div>
-                    <div class="fig">2.9<small>KB</small></div>
+                    <div class="fig">3.4<small>KB</small></div>
                     <p>the tracking script, gzipped</p>
                 </div>
                 <div>
