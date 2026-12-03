@@ -1196,3 +1196,162 @@ code, pre, kbd, .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono
 
 /* The icon set (static/img/icons.svg): one stroke, round ends, sized by the text around it. */
 .ico { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.2em; flex-shrink: 0; fill: none; stroke: currentColor; }
+
+/* === Campaigns (dashboard/campaigns.html) ================================= */
+/* One table: what each tagged link brought. The numbers are the content, so
+   they get the tabular figures and the weight, and the tags sit quietly
+   under the name they belong to. */
+.camp-sum {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1px;
+    margin-bottom: 1.5rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    background: var(--border-subtle);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+}
+.camp-sum > div { padding: 1rem 1.25rem 1.1rem; background: var(--surface-card); }
+.camp-sum span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+.camp-sum b {
+    display: block;
+    margin-top: .35rem;
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+}
+.camp-sum b i { font-style: normal; font-size: .8125rem; font-weight: 600; letter-spacing: .04em; color: var(--text-muted); }
+.camp-sum small { display: block; margin-top: .3rem; font-size: .8125rem; color: var(--text-secondary); }
+
+.camp-card {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    background: var(--surface-card);
+    box-shadow: var(--shadow-card);
+}
+.camp-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .9rem 1.25rem;
+    border-bottom: 1px solid var(--border-subtle);
+}
+.camp-card-head h2 { font-size: 1rem; font-weight: 700; color: var(--text-primary); }
+.camp-goal { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.camp-goal label { font-size: .8125rem; color: var(--text-secondary); white-space: nowrap; }
+.camp-goal select { min-width: 0; max-width: 14rem; height: 2.25rem; padding-top: 0; padding-bottom: 0; }
+
+.camp-scroll { overflow-x: auto; }
+.camp-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.camp-table thead th {
+    padding: .65rem .9rem;
+    text-align: left;
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border-subtle);
+}
+.camp-table thead th i { font-style: normal; opacity: .75; }
+.camp-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.camp-table tbody th, .camp-table tbody td {
+    padding: .8rem .9rem;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: top;
+    color: var(--text-secondary);
+}
+.camp-table tbody tr:last-child > * { border-bottom: 0; }
+.camp-table tbody tr:hover > * { background: var(--surface-hover); }
+.camp-table thead th:first-child, .camp-table tbody th { padding-left: 1.25rem; }
+.camp-table thead th:last-child, .camp-table tbody td:last-child { padding-right: 1.25rem; }
+.camp-table tbody th { min-width: 13rem; max-width: 24rem; text-align: left; font-weight: 400; }
+.camp-table tbody th a { display: block; min-width: 0; }
+.camp-table td.strong { font-weight: 700; color: var(--text-primary); }
+.camp-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.camp-table tbody th a:hover .camp-name { color: var(--brand-500); }
+.camp-name.is-untitled { font-style: italic; font-weight: 400; color: var(--text-muted); }
+.camp-tags {
+    display: block;
+    margin-top: .1rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .78rem;
+    color: var(--text-muted);
+}
+/* The campaign's visitors against the largest campaign's, so the eye finds
+   the big ones before it reads a number. */
+.camp-bar { display: block; width: 100%; height: 3px; margin-top: .45rem; border-radius: 2px; background: var(--surface-sunken); }
+.camp-bar rect { fill: var(--brand-500); }
+.camp-none { color: var(--text-muted); }
+.camp-table .narrow { display: none; }
+.camp-narrow { display: none; padding: .7rem 1rem; border-top: 1px solid var(--border-subtle); font-size: .78rem; color: var(--text-muted); }
+.camp-more { padding: .75rem 1.25rem; border-top: 1px solid var(--border-subtle); font-size: .8125rem; color: var(--text-muted); }
+.camp-notes { margin: 1.25rem 0 0; padding: 0; list-style: none; max-width: 46rem; font-size: .8125rem; line-height: 1.55; color: var(--text-muted); }
+.camp-notes li { position: relative; padding-left: 1rem; }
+.camp-notes li + li { margin-top: .4rem; }
+.camp-notes li::before { content: ""; position: absolute; left: 0; top: .6em; width: 4px; height: 4px; border-radius: 50%; background: var(--border-strong); }
+.camp-notes a { color: var(--brand-500); font-weight: 600; }
+.camp-notes b { font-weight: 600; color: var(--text-secondary); }
+.camp-example {
+    display: inline-block;
+    max-width: 100%;
+    margin-top: 1rem;
+    padding: .55rem .8rem;
+    border-radius: 8px;
+    background: var(--surface-sunken);
+    font-size: .78rem;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+    .camp-sum { grid-template-columns: 1fr 1fr; }
+    .camp-sum b { font-size: 1.4rem; }
+    /* A phone keeps the three figures the page is for and drops the rest,
+       rather than hiding all but the first two behind a sideways scroll. */
+    .camp-table .wide, .camp-table thead th i { display: none; }
+    .camp-table thead th, .camp-table tbody th, .camp-table tbody td { padding-left: .5rem; padding-right: .5rem; }
+    .camp-table thead th:first-child, .camp-table tbody th { padding-left: 1rem; }
+    .camp-table thead th:last-child, .camp-table tbody td:last-child { padding-right: 1rem; }
+    .camp-table tbody th { min-width: 7.5rem; max-width: 9.5rem; }
+    .camp-narrow { display: block; }
+    .camp-table .narrow { display: inline; text-decoration: none; }
+    .camp-goal { width: 100%; }
+    .camp-goal select { flex: 1; max-width: none; }
+}
+/* The way from the campaign tab on the analytics page to the report. */
+.rank-more {
+    display: block;
+    margin-top: .6rem;
+    padding: .6rem .25rem 0;
+    border-top: 1px solid var(--border-subtle);
+    font-size: .8125rem;
+    font-weight: 600;
+    color: var(--brand-500);
+}
+.rank-more:hover { text-decoration: underline; text-underline-offset: 3px; }

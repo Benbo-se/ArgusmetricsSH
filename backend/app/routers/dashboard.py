@@ -1240,6 +1240,97 @@ async def website_goals(
     })
 
 
+@router.get("/dashboard/website/{website_id}/campaigns", response_class=HTMLResponse)
+async def website_campaigns(
+    request: Request,
+    website_id: int,
+    range: Optional[str] = "30d",
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    goal: Optional[int] = None,
+    currency: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+    analytics_service: AnalyticsService = Depends(get_analytics_service),
+    website_service: WebsiteService = Depends(get_website_service)
+):
+    """What each campaign brought: visitors, conversions and revenue.
+
+    Read over the period and the filters in the address, as the goals page
+    is, so the two and the analytics page can link to each other and keep
+    showing the same people.
+    """
+    from urllib.parse import quote, urlencode
+    from app.services.campaign_report import campaign_report
+    from app.services.ecommerce_service import EcommerceService
+
+    filters = FilterSet.from_query(request.query_params)
+    logger.info(
+        f"Website campaigns request: website_id={website_id}, user={mask_email(current_user.email)}, "
+        f"filters={filters}"
+    )
+
+    website = website_service.get_website_by_id(website_id, current_user.email)
+    if not website:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Website not found or access denied"
+        )
+
+    if range not in RANGE_LABELS and range != "custom":
+        range = "30d"
+    window = resolve_range(range, site_timezone(website), start_date, end_date)
+
+    db = analytics_service.db
+    goals = analytics_service.get_goals_list(website_id)
+    # A goal that is not this website's is no goal at all, rather than a
+    # column of zeroes under somebody else's goal id.
+    chosen = next((g for g in goals if g.id == goal), None)
+    resolved_currency = EcommerceService(db).resolve_currency(website_id, currency)
+
+    report = campaign_report(
+        db, website_id, window.start, window.end,
+        currency=resolved_currency, filters=filters,
+        goal_id=chosen.id if chosen else None,
+    )
+
+    range_query = urlencode(window.params)
+    items = filters.query_items()
+    filter_query = filters.query_string()
+
+    def without(key: str) -> str:
+        rest = urlencode([item for item in items if item[0] != key], safe="/", quote_via=quote)
+        return f"?{range_query}" + (f"&{rest}" if rest else "")
+
+    # Each row opens the analytics page narrowed to it. A tag the row lacks
+    # cannot be asked for ("is nothing" is not a filter), so the link carries
+    # the tags it has, which is the nearest thing there is.
+    filtered = filters.dimensions()
+    for row in report["rows"]:
+        tags = [
+            (key, row[key]) for key in ("utm_source", "utm_medium", "utm_campaign")
+            if row[key] and key not in filtered
+        ]
+        row["href"] = (
+            f"/dashboard/website/{website_id}?{range_query}"
+            + (f"&{filter_query}" if filter_query else "")
+            + (("&" + urlencode(tags, safe="/", quote_via=quote)) if tags else "")
+        )
+
+    return templates.TemplateResponse(request, "dashboard/campaigns.html", {
+        "current_user": current_user,
+        "website": website,
+        "report": report,
+        "goals": goals,
+        "chosen_goal": chosen,
+        "currency": resolved_currency,
+        "currency_query": f"&currency={quote(currency.upper())}" if currency else "",
+        "filters": filters,
+        "filter_query": filter_query,
+        "filter_links": {item[0]: without(item[0]) for item in items},
+        **_range_context(window),
+    })
+
+
 @router.get("/dashboard/website/{website_id}/funnels", response_class=HTMLResponse)
 async def website_funnels(
     request: Request,
