@@ -551,6 +551,9 @@
                 <div role="tabpanel" x-show="isTabActive" data-card="sources" data-tab="campaigns" x-cloak>
                     {% if stats.utm_campaigns and stats.utm_campaigns|length > 0 %}
                     {{ campaign_list(stats.utm_campaigns, stats.total_pageviews) }}
+                    <a class="rank-more" href="/dashboard/website/{{ website.id }}/campaigns?{{ range_query }}{% if filter_query %}&{{ filter_query }}{% endif %}">
+                        What each campaign brought: conversions and revenue
+                    </a>
                     {% else %}
                     <p class="rank-empty">
                         No campaign data yet

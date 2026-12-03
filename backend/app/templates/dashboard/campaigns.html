@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}{{ website.name }} - Campaigns{% endblock %}
+{% block navbar %}{% endblock %}
+{% block main_class %}{% endblock %}
+
+{% block content %}
+{% set active = 'campaigns' %}
+{% include 'components/sidebar.html' with context %}
+{% set total = report.total %}
+{% set has_goals = goals | length > 0 %}
+{% set has_orders = total.orders or total.revenue %}
+{% set carried = ('&' ~ filter_query) if filter_query else '' %}
+{% set goal_query = ('&goal=' ~ chosen_goal.id) if chosen_goal else '' %}
+{% macro money(value) -%}
+{{ "{:,.2f}".format(value) if value else "0" }}
+{%- endmacro %}
+{% macro share(value) -%}
+{% if value is none %}<span class="camp-none">n/a</span>{% else %}{{ "%.1f" | format(value) }}%{% endif %}
+{%- endmacro %}
+<div class="lg:pl-64">
+<div class="dash-page max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <div class="mb-6">
+        <h1 class="text-3xl font-bold text-gray-900">Campaigns</h1>
+        <p class="mt-2 text-gray-600" data-campaign-basis>
+            {{ website.name }}: {{ range_label | lower if selected_range != 'custom' else range_label }}.
+            {{ total.visitors | format_number }} of {{ report.site_visitors | format_number }}
+            {{ 'matching ' if filters }}visitor{{ '' if report.site_visitors == 1 else 's' }}
+            arrived through a tagged link.
+        </p>
+    </div>
+
+    {# The period and the filters, as on the goals page: links and plain
+       forms, the page is loaded again with another address. #}
+    <div class="dash-toolbar" role="toolbar" aria-label="Period">
+        <div class="seg" role="group" aria-label="Quick ranges">
+            {% for value, label in [('today', 'Today'), ('7d', '7D'), ('30d', '30D'), ('90d', '90D'), ('mtd', 'Month'), ('365d', '12M')] %}
+            <a href="?range={{ value }}{{ carried }}{{ goal_query }}{{ currency_query }}"{% if selected_range == value %} aria-current="true"{% endif %}>{{ label }}</a>
+            {% endfor %}
+        </div>
+        <form method="get" class="flex items-center gap-2" aria-label="Custom range">
+            <input type="hidden" name="range" value="custom">
+            {% for key, value in filters.query_items() %}
+            <input type="hidden" name="{{ key }}" value="{{ value }}">
+            {% endfor %}
+            {% if chosen_goal %}<input type="hidden" name="goal" value="{{ chosen_goal.id }}">{% endif %}
+            <input type="date" name="start_date" value="{{ range_start }}" max="{{ site_today }}" aria-label="First day"
+                   class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+            <span class="text-sm text-gray-500">to</span>
+            <input type="date" name="end_date" value="{{ range_end }}" max="{{ site_today }}" aria-label="Last day"
+                   class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+            <button type="submit" class="tool-btn">Apply</button>
+        </form>
+        <a href="/dashboard/website/{{ website.id }}?{{ range_query }}{{ carried }}"
+           class="tool-btn tool-end" title="The analytics page, over the same period and filters">
+            {{ 'Change filters' if filters else 'Filter' }} on the analytics page
+        </a>
+    </div>
+
+    {% if filters %}
+    {% include 'dashboard/_filter_chips.html' %}
+    {% endif %}
+
+    {% if not report.rows %}
+    <div class="bg-white rounded-lg shadow text-center py-12 px-6 mb-8" data-campaign-empty>
+        <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M4 10v4a1 1 0 001 1h2l5 4V5L7 9H5a1 1 0 00-1 1zm12-1a4 4 0 010 6m2.5-9a8 8 0 010 12"/>
+        </svg>
+        <h3 class="mt-2 text-sm font-medium text-gray-900">No tagged visits {{ 'match these filters' if filters else 'in this period' }}</h3>
+        <p class="mt-1 text-sm text-gray-500 max-w-xl mx-auto">
+            A campaign is a link with tags on it. Put them on the address you use in an ad,
+            a newsletter or a post, and everyone who arrives through it is counted here.
+        </p>
+        <code class="camp-example">https://{{ website.domain }}/?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=spring</code>
+    </div>
+    {% else %}
+
+    {# Everybody who arrived through any tagged link, each counted once. The
+       rows below overlap when one visitor used two campaigns in a day, so
+       these are not the rows added up. #}
+    <div class="camp-sum" data-campaign-total>
+        <div>
+            <span>Tagged visitors</span>
+            <b>{{ total.visitors | format_number }}</b>
+            <small>{{ total.engaged | format_number }} engaged</small>
+        </div>
+        {% if has_goals %}
+        <div>
+            <span>{{ chosen_goal.name if chosen_goal else 'Conversions' }}</span>
+            <b>{{ total.conversions | format_number }}</b>
+            <small>{{ share(total.rate) }} of them converted</small>
+        </div>
+        {% endif %}
+        {% if has_orders %}
+        <div>
+            <span>Orders</span>
+            <b>{{ total.orders | format_number }}</b>
+            <small>from tagged visitors</small>
+        </div>
+        <div>
+            <span>Revenue</span>
+            <b>{{ money(total.revenue) }} <i>{{ currency }}</i></b>
+            <small>{{ money(total.revenue_per_visitor or 0) }} per visitor</small>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="camp-card">
+        <div class="camp-card-head">
+            <h2>By campaign</h2>
+            {% if goals | length > 1 %}
+            <form method="get" class="camp-goal" aria-label="Which goal the conversions are">
+                <input type="hidden" name="range" value="{{ selected_range }}">
+                {% if selected_range == 'custom' %}
+                <input type="hidden" name="start_date" value="{{ range_start }}">
+                <input type="hidden" name="end_date" value="{{ range_end }}">
+                {% endif %}
+                {% for key, value in filters.query_items() %}
+                <input type="hidden" name="{{ key }}" value="{{ value }}">
+                {% endfor %}
+                <label for="camp-goal">Conversions of</label>
+                <select id="camp-goal" name="goal" class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                    <option value="">all goals</option>
+                    {% for g in goals %}
+                    <option value="{{ g.id }}"{% if chosen_goal and chosen_goal.id == g.id %} selected{% endif %}>{{ g.name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="tool-btn">Show</button>
+            </form>
+            {% endif %}
+        </div>
+
+        <div class="camp-scroll">
+            <table class="camp-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Campaign</th>
+                        <th scope="col" class="num">Visitors</th>
+                        <th scope="col" class="num wide" title="Visitors who scrolled, clicked or typed">Engaged</th>
+                        {% if has_goals %}
+                        <th scope="col" class="num"><span class="wide">Conversions</span><abbr class="narrow" title="Conversions">Conv.</abbr></th>
+                        <th scope="col" class="num wide" title="The share of the campaign's visitors who converted at least once">Rate</th>
+                        {% endif %}
+                        {% if has_orders %}
+                        <th scope="col" class="num wide">Orders</th>
+                        <th scope="col" class="num">Revenue <i>{{ currency }}</i></th>
+                        <th scope="col" class="num wide" title="Revenue divided by the campaign's visitors">Per visitor</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in report.rows %}
+                    <tr data-campaign-row>
+                        <th scope="row">
+                            <a href="{{ row.href }}" title="The analytics page for these visitors">
+                                <span class="camp-name{{ ' is-untitled' if not row.utm_campaign }}">{{ row.utm_campaign or 'No campaign name' }}</span>
+                                <span class="camp-tags">
+                                    {{- row.utm_source or 'no source' }} <span aria-hidden="true">/</span> {{ row.utm_medium or 'no medium' -}}
+                                </span>
+                            </a>
+                            {# An svg and not a styled span: the page's style-src allows no
+                               style attribute, and a width here is data, not styling. #}
+                            <svg class="camp-bar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="{{ [(row.visitors / report.rows[0].visitors * 100) | round(1), 1] | max if report.rows[0].visitors else 0 }}" height="1" rx=".5"/></svg>
+                        </th>
+                        <td class="num strong">{{ row.visitors | format_number }}</td>
+                        <td class="num wide">{{ row.engaged | format_number }}</td>
+                        {% if has_goals %}
+                        <td class="num{{ ' strong' if row.conversions }}">{{ row.conversions | format_number }}</td>
+                        <td class="num wide">{{ share(row.rate) }}</td>
+                        {% endif %}
+                        {% if has_orders %}
+                        <td class="num wide">{{ row.orders | format_number }}</td>
+                        <td class="num{{ ' strong' if row.revenue }}">{{ money(row.revenue) }}</td>
+                        <td class="num wide">{{ money(row.revenue_per_visitor or 0) }}</td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="camp-narrow">Engaged, rate, orders and revenue per visitor are shown on a wider screen.</p>
+        {% if report.left_out %}
+        <p class="camp-more">{{ report.left_out | format_number }} smaller campaign{{ '' if report.left_out == 1 else 's' }} not shown. They are in the totals above.</p>
+        {% endif %}
+    </div>
+
+    <ul class="camp-notes">
+        {% if not has_goals %}
+        <li><a href="/dashboard/website/{{ website.id }}/goals">Create a goal</a> and this table shows how many of each campaign's visitors reached it.</li>
+        {% endif %}
+        <li>A conversion or an order belongs to a campaign when the visitor who made it arrived through it <b>the same day</b>. A click on Monday and an order on Wednesday are two visitors here: nothing is stored in the browser that could tie them together.</li>
+        <li>A visitor who came through two campaigns in a day is in both rows, so the rows can add up to more than the totals.</li>
+        {% if has_orders %}
+        <li>Orders reported by your server without the visitor's address are in the <a href="/dashboard/website/{{ website.id }}/revenue">revenue page</a>'s total and in no campaign.</li>
+        {% endif %}
+    </ul>
+    {% endif %}
+
+</div>
+</div>
+{% endblock %}

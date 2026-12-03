@@ -1,0 +1,32 @@
+{# The filters a page is read under, one chip each, with a link to the page
+   without it. Links and not script: a filter here only ever changes by
+   loading again. Wants filters, filter_links and range_query. #}
+<div class="filter-chips" data-active-filters>
+    <span class="filter-chips-label">Filtered by</span>
+    {% for item in filters.filters %}
+    <span class="chip" data-dimension-chip="{{ item.dimension }}" data-operator="{{ item.operator }}">
+        <span class="chip-key">{{ item.label }}{% if item.operator != 'is' %} {{ item.operator_label }}{% endif %}</span>
+        <span class="chip-value{{ ' capitalize' if item.dimension == 'device' }}" title="{{ item.value }}">
+            {%- if item.dimension == 'country' -%}
+            {{ item.value | country_name }}
+            {%- elif item.dimension == 'referrer' and item.operator in ('is', 'is_not') -%}
+            {{ item.value | referrer_name }}
+            {%- else -%}
+            {{ item.value }}
+            {%- endif -%}
+        </span>
+        <a href="{{ filter_links[item.key] }}" class="chip-remove"
+           aria-label="Remove the {{ item.label | lower }} filter" title="Remove">&times;</a>
+    </span>
+    {% endfor %}
+    {% for key, value in filters.properties.items() %}
+    <span class="chip">
+        <span class="chip-key">{{ key }}</span>
+        <span class="chip-value" title="{{ value }}">{{ value }}</span>
+    </span>
+    {% endfor %}
+    {% if filters.properties %}
+    <a href="{{ filter_links['properties'] }}" class="chip-clear">Remove property filters</a>
+    {% endif %}
+    <a href="?{{ range_query }}" class="chip-clear">Clear all</a>
+</div>
