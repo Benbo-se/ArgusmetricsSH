@@ -84,6 +84,98 @@ def goal_conversion_stats(
     return {"visitors": visitors, "goals": goals}
 
 
+def goal_revenue(
+    db: Session,
+    website_id: int,
+    start_date: datetime,
+    end_date: Optional[datetime],
+    currency: Optional[str] = None,
+    filters: Optional[FilterSet] = None,
+) -> Dict[int, Dict]:
+    """Per goal, what the visitors who reached it went on to spend.
+
+    A goal has no price. What it has is the visitors who converted, and an
+    order carries the same hash a conversion does, so the orders of a goal
+    are the orders of its converters in the period: net of refunds, in one
+    currency, each order counted by its transaction. The same join the
+    campaign report makes from a campaign's visitors.
+
+    It is not the goal's worth in any stricter sense. A visitor who reached
+    two goals and ordered once is in both goals' figures, and somebody who
+    signed up on Monday and ordered on Wednesday is two visitors, as
+    everywhere here. The page says so beside the figure.
+
+    Without `currency` it is the one the website sells the most orders in,
+    the revenue page's rule (EcommerceService.resolve_currency), chosen
+    inside the same statement: the goals page has a budget of queries and
+    this is one of them, not two.
+
+    Returns {goal_id: {"orders": int, "revenue": float, "currency": str}},
+    with goals whose converters ordered nothing absent.
+    """
+    from app.models.ecommerce_event import EcommerceEvent
+    from sqlalchemy import case, select
+    from sqlalchemy.orm import aliased
+
+    if currency:
+        chosen = currency.upper()
+    else:
+        sold = aliased(EcommerceEvent)
+        chosen = (
+            select(sold.currency)
+            .where(sold.website_id == website_id, sold.event_type == "purchase")
+            .group_by(sold.currency)
+            .order_by(func.count(sold.id).desc(), sold.currency)
+            .limit(1)
+            .scalar_subquery()
+        )
+
+    converted = [
+        GoalConversion.website_id == website_id,
+        GoalConversion.timestamp >= start_date,
+    ]
+    ordered = [
+        EcommerceEvent.website_id == website_id,
+        EcommerceEvent.timestamp >= start_date,
+        EcommerceEvent.event_type.in_(("purchase", "refund")),
+        EcommerceEvent.currency == chosen,
+        EcommerceEvent.revenue.isnot(None),
+    ]
+    if end_date is not None:
+        converted.append(GoalConversion.timestamp <= end_date)
+        ordered.append(EcommerceEvent.timestamp <= end_date)
+    converted.extend(visitor_conditions(
+        filters, GoalConversion.visitor_hash, website_id, start_date, end_date
+    ))
+
+    # One row per goal and converter: converting three times is still one
+    # person's orders, once.
+    converters = (
+        select(GoalConversion.goal_id, GoalConversion.visitor_hash)
+        .where(and_(*converted))
+        .distinct()
+        .subquery()
+    )
+    is_purchase = EcommerceEvent.event_type == "purchase"
+    rows = db.execute(
+        select(
+            converters.c.goal_id,
+            func.count(distinct(case((is_purchase, EcommerceEvent.transaction_id)))),
+            func.sum(case((is_purchase, EcommerceEvent.revenue), else_=-EcommerceEvent.revenue)),
+            func.max(EcommerceEvent.currency),
+        )
+        .select_from(converters.join(
+            EcommerceEvent,
+            and_(EcommerceEvent.visitor_hash == converters.c.visitor_hash, *ordered),
+        ))
+        .group_by(converters.c.goal_id)
+    ).all()
+    return {
+        goal_id: {"orders": orders or 0, "revenue": float(revenue or 0), "currency": currency}
+        for goal_id, orders, revenue, currency in rows
+    }
+
+
 class GoalsService:
     """Service for goal CRUD and conversion tracking."""
 

@@ -694,6 +694,19 @@ document.addEventListener('alpine:init', () => {
         },
         get hasRate() { return this.goal.rate !== null && this.goal.rate !== undefined },
         get rowRate() { return `${this.goal.rate}% of visitors` },
+        // What this goal's converters went on to spend. Shown only when
+        // they ordered something: a site without a shop gets no empty line.
+        get hasRevenue() { return (this.goal.orders || 0) > 0 },
+        get rowRevenue() {
+            const amount = (this.goal.revenue || 0).toLocaleString('en-US', {
+                minimumFractionDigits: 2, maximumFractionDigits: 2,
+            })
+            return `${amount} ${this.goal.currency || ''}`.trim()
+        },
+        get rowOrders() {
+            const orders = this.goal.orders || 0
+            return `from ${orders.toLocaleString('en-US')} order${orders === 1 ? '' : 's'} by its converters`
+        },
         get hasSpark() { return !!this.goal.spark },
         get hasNoSpark() { return !this.goal.spark },
         get sparkLine() { return this.goal.spark ? this.goal.spark.line : '' },

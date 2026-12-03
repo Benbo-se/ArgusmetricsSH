@@ -1355,3 +1355,13 @@ code, pre, kbd, .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono
     color: var(--brand-500);
 }
 .rank-more:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* What a goal's converters went on to spend, under its line. */
+.goal-revenue {
+    margin-top: .75rem;
+    padding-top: .7rem;
+    border-top: 1px solid var(--border-subtle);
+    font-size: .8125rem;
+    line-height: 1.4;
+    color: var(--text-muted);
+}
+.goal-revenue b { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
