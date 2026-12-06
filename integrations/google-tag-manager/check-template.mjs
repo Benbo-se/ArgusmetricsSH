@@ -43,6 +43,7 @@ assert.deepEqual(r.globals.argusConfig, {
   apiEndpoint: 'https://analytics.example.com/api/v1/analytics/track',
   excludeOutbound: 'shop.example.com',
   excludePaths: '/admin, /activate/*',
+  hashRouting: '',
 });
 assert.equal(r.success, 1);
 assert.equal(r.failure, 0);
@@ -53,6 +54,10 @@ assert.equal(r.injected, 'https://analytics.example.com/static/tracker.min.js');
 assert.equal(r.globals.argusConfig.excludeOutbound, '');
 assert.equal(r.globals.argusConfig.excludePaths, '');
 
+// Hash routing is the word the tracker compares with, or nothing.
+r = run({ trackingCode: 'k3x9q2ab', instanceUrl: 'https://analytics.example.com', hashRouting: true });
+assert.equal(r.globals.argusConfig.hashRouting, 'true');
+
 // The instance not allowed under Permissions: the tag fails, and says why.
 r = run({ trackingCode: 'k3x9q2ab', instanceUrl: 'https://analytics.example.com' }, { allowed: false });
 assert.equal(r.injected, null);
@@ -62,7 +67,7 @@ assert.match(r.logs[0], /Permissions/);
 // The keys the tracker reads from window.argusConfig (CONFIG_KEYS in
 // tracker.js) are the keys this template writes.
 const tracker = readFileSync(new URL('../../frontend/tracking-script/src/tracker.js', import.meta.url), 'utf8');
-for (const key of ['trackingCode', 'apiEndpoint', 'excludeOutbound', 'excludePaths']) {
+for (const key of ['trackingCode', 'apiEndpoint', 'excludeOutbound', 'excludePaths', 'hashRouting']) {
   assert.ok(tracker.includes(`'${key}'`), `tracker.js does not read argusConfig.${key}`);
 }
 
