@@ -40,6 +40,7 @@ from app.schemas.analytics import (
     ApiTokenResponse,
     ApiTokenListItem,
     AlertSettingsUpdate,
+    WebhookTestRequest,
     AlertSettingsResponse,
     CustomEventsSummary,
     CustomEventDetail,
@@ -1488,13 +1489,57 @@ async def update_alert_settings(
     settings = alert_service.update_settings(
         website_id,
         settings_data.spike_threshold,
-        settings_data.email_enabled
+        settings_data.email_enabled,
+        drop_enabled=settings_data.drop_enabled,
+        webhook_url=settings_data.webhook_url,
+        change_webhook=settings_data.webhook_url is not None,
     )
 
     if not settings:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Settings not found")
 
     return AlertSettingsResponse.model_validate(settings)
+
+
+#: Test alerts one account may send per minute. Each is a request this server
+#: makes to an address somebody typed.
+WEBHOOK_TESTS_PER_MINUTE = 5
+
+
+@router.post("/alerts/{website_id}/test-webhook")
+async def test_alert_webhook(
+    website_id: int,
+    body: WebhookTestRequest,
+    current_user: User = Depends(get_current_user),
+    alert_service: AlertService = Depends(get_alert_service),
+    website_service: WebsiteService = Depends(get_website_service),
+    db: Session = Depends(get_db),
+):
+    """Post a test alert to an address, so the owner sees it arrive before
+    relying on it. Admin or owner. Answers 200 either way, with whether it
+    was delivered and what the address said."""
+    role = TeamService(db).check_website_access(current_user.email, website_id)
+    if not role or role not in [MemberRole.OWNER, MemberRole.ADMIN]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You need admin or owner access to test a webhook"
+        )
+    website = website_service.get_website_by_id(website_id, current_user.email)
+    if not website:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Website not found or access denied")
+
+    from app.middleware.rate_limit import rate_limiter
+
+    if rate_limiter.is_rate_limited(
+        f"webhook-test:{current_user.email}", limit=WEBHOOK_TESTS_PER_MINUTE, window_seconds=60
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="That is a lot of tests. Try again in a minute.",
+        )
+
+    delivered, detail = alert_service.send_test_webhook(website_id, website.name, body.webhook_url)
+    return {"delivered": delivered, "detail": detail}
 
 
 # ============================================

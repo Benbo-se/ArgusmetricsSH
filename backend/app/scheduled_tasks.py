@@ -198,11 +198,24 @@ def traffic_alerts_task():
             for website in websites:
                 try:
                     spike = alert_service.check_traffic_spike(website.id)
-                    if not spike:
-                        continue
-                    if alert_service.send_spike_alert(
+                    if spike and alert_service.send_spike_alert(
                         website_id=website.id,
                         spike_data=spike,
+                        user_email=website.user_email,
+                        website_name=website.name,
+                    ):
+                        sent += 1
+                    # The opposite alarm (#217): an hour with nothing at all
+                    # where there is always something. Only for a verified
+                    # website, since one that never proved its domain records
+                    # nothing by design.
+                    drop = (
+                        alert_service.check_traffic_drop(website.id)
+                        if website.is_verified and not spike else None
+                    )
+                    if drop and alert_service.send_drop_alert(
+                        website_id=website.id,
+                        drop_data=drop,
                         user_email=website.user_email,
                         website_name=website.name,
                     ):

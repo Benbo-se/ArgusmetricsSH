@@ -82,7 +82,7 @@ export default defineConfig({
       // A website's blocking rules, from the settings page to a pageview
       // that is not recorded.
       name: 'blockrules',
-      testMatch: /blockrules\.spec\.ts/,
+      testMatch: /(blockrules|alertwebhook)\.spec\.ts/,
       dependencies: ['auth'],
     },
     {
