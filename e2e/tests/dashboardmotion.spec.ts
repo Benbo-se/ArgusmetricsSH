@@ -19,13 +19,18 @@ async function visits(request: APIRequestContext, code: string, n: number) {
 async function watchPageviews(page: Page) {
   await page.addInitScript(() => {
     (window as any).__seen = [];
+    (window as any).__painted = [];
     new MutationObserver(() => {
       document.querySelectorAll('.stat-tile').forEach((t) => {
         if (t.querySelector('.stat-label')?.textContent?.trim() === 'Total Pageviews') {
-          (window as any).__seen.push(t.querySelector('.stat-value')?.textContent?.trim());
+          const value = t.querySelector('.stat-value');
+          // The text, and separately what the count paints over it.
+          (window as any).__seen.push(value?.textContent?.trim());
+          const painted = value?.getAttribute('data-counting');
+          if (painted !== null && painted !== undefined) (window as any).__painted.push(painted);
         }
       });
-    }).observe(document, { subtree: true, childList: true, characterData: true });
+    }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
   });
 }
 
@@ -44,8 +49,24 @@ test('the numbers count up to the server value', async ({ page, request }) => {
   await openDashboard(page, sessionToken, websiteId);
 
   await expect(pageviews(page)).toHaveText('12');
+  await expect(pageviews(page)).not.toHaveClass(/is-counting/);
+  const painted: string[] = await page.evaluate(() => (window as any).__painted);
+  expect(painted.some((v) => v !== '12' && /^\d+$/.test(v)), `never counted: ${painted.join(',')}`).toBeTruthy();
+});
+
+test('the text of a tile is the real number the whole time it counts', async ({ page, request }) => {
+  // Read at any moment, by anything that reads text rather than pixels, a
+  // tile says what the server said. A week of 30 visitors was once read as 8,
+  // a tenth of a second into the count (#313).
+  const { sessionToken, websiteId, trackingCode } = await createUserWithWebsite(request);
+  await visits(request, trackingCode, 12);
+  await watchPageviews(page);
+  await openDashboard(page, sessionToken, websiteId);
+
+  await expect(pageviews(page)).not.toHaveClass(/is-counting/);
   const seen: string[] = await page.evaluate(() => (window as any).__seen);
-  expect(seen.some((v) => v !== '12' && /^\d+$/.test(v)), `never counted: ${seen.join(',')}`).toBeTruthy();
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.filter((v) => v && v !== '12'), seen.join(',')).toEqual([]);
 });
 
 test('prefers-reduced-motion shows the number and nothing in between', async ({ page, request }) => {
@@ -59,6 +80,7 @@ test('prefers-reduced-motion shows the number and nothing in between', async ({ 
   await page.waitForTimeout(900);
   const seen: string[] = await page.evaluate(() => (window as any).__seen);
   expect(seen.filter((v) => v && v !== '12'), seen.join(',')).toEqual([]);
+  expect(await page.evaluate(() => (window as any).__painted)).toEqual([]);
 });
 
 test('a refresh that changes a number marks its tile', async ({ page, request }) => {

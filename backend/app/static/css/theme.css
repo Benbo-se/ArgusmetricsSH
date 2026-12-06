@@ -263,6 +263,22 @@ body {
     letter-spacing: -.02em;
     font-weight: 700;
 }
+/* While a tile counts up, its text stays the real number and the count is
+   painted over it from an attribute (countUpStats in dashboard.js). The fill
+   is what is switched off, not the colour, so the painted figure inherits
+   whatever colour the theme gave the number. */
+.stat-tile .stat-value.is-counting {
+    position: relative;
+    -webkit-text-fill-color: transparent;
+}
+.stat-tile .stat-value.is-counting::after {
+    content: attr(data-counting);
+    position: absolute;
+    left: 0;
+    top: 0;
+    white-space: nowrap;
+    -webkit-text-fill-color: currentColor;
+}
 .stat-tile .stat-label {
     font-size: .72rem;
     font-weight: 600;
