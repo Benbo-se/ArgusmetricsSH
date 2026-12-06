@@ -101,7 +101,7 @@ def test_a_goal_is_an_event_or_a_page_never_both_or_neither(db, website):
 
 def test_creating_a_page_goal_through_the_api(owner_client, db, website):
     created = owner_client.post(
-        f"/api/v1/analytics/goals?website_id={website["id"]}",
+        f"/api/v1/analytics/goals?website_id={website['id']}",
         json={"name": "Order placed", "path_pattern": "/order/*/done/"},
     )
     assert created.status_code == 201, created.text
@@ -110,7 +110,7 @@ def test_creating_a_page_goal_through_the_api(owner_client, db, website):
     assert body["event_name"] is None
 
     again = owner_client.post(
-        f"/api/v1/analytics/goals?website_id={website["id"]}",
+        f"/api/v1/analytics/goals?website_id={website['id']}",
         json={"name": "Same page", "path_pattern": "/order/*/done"},
     )
     assert again.status_code == 400
@@ -127,7 +127,7 @@ def test_creating_a_page_goal_through_the_api(owner_client, db, website):
 )
 def test_the_api_refuses_a_goal_that_is_not_one_thing(owner_client, website, body):
     refused = owner_client.post(
-        f"/api/v1/analytics/goals?website_id={website["id"]}", json=body
+        f"/api/v1/analytics/goals?website_id={website['id']}", json=body
     )
     assert refused.status_code == 422, refused.text
 
@@ -137,7 +137,7 @@ def test_a_goal_can_be_turned_from_an_event_into_a_page(owner_client, db, websit
     db.add(goal)
     db.flush()
     updated = owner_client.put(
-        f"/api/v1/analytics/goals/{goal.id}?website_id={website["id"]}",
+        f"/api/v1/analytics/goals/{goal.id}?website_id={website['id']}",
         json={"name": "Signed up", "path_pattern": "/welcome"},
     )
     assert updated.status_code == 200, updated.text
@@ -146,7 +146,7 @@ def test_a_goal_can_be_turned_from_an_event_into_a_page(owner_client, db, websit
 
 def test_the_goals_page_shows_a_page_goal(owner_client, db, website):
     _goal(db, website, "/thanks*", name="Thanked")
-    page = owner_client.get(f"/dashboard/website/{website["id"]}/goals")
+    page = owner_client.get(f"/dashboard/website/{website['id']}/goals")
     assert page.status_code == 200
     assert '"path_pattern": "/thanks*"' in page.text
     assert 'data-goal-kind="page"' in page.text
