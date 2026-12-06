@@ -2837,8 +2837,6 @@ document.addEventListener('alpine:init', () => {
                 const data = await response.json()
                 if (response.ok) {
                     this.anomalies = data.anomalies || []
-                } else if (response.status === 402) {
-                    this.error = 'AI quota exhausted'
                 } else {
                     this.error = data.detail || 'Failed to fetch anomalies'
                 }
