@@ -3,7 +3,7 @@ Goal model for tracking custom conversion events.
 
 Goals allow users to track specific events like signups, purchases, downloads, etc.
 """
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Index
+from sqlalchemy import CheckConstraint, Column, Integer, String, DateTime, ForeignKey, Index
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -17,7 +17,10 @@ class Goal(Base):
         id: Primary key
         website_id: Foreign key to website
         name: Human-readable goal name (e.g., "Newsletter Signup")
-        event_name: Event identifier used in tracking (e.g., "newsletter_signup")
+        event_name: Event identifier used in tracking (e.g., "newsletter_signup"),
+            for a goal that counts an event
+        path_pattern: The page that counts (e.g., "/thanks", "/order/*/done"),
+            for a goal that counts a pageview. A goal has one or the other.
         created_at: When the goal was created
     """
 
@@ -26,7 +29,8 @@ class Goal(Base):
     id = Column(Integer, primary_key=True)
     website_id = Column(Integer, ForeignKey("websites.id", ondelete="CASCADE"), nullable=False, index=True)
     name = Column(String(255), nullable=False)
-    event_name = Column(String(255), nullable=False)
+    event_name = Column(String(255), nullable=True)
+    path_pattern = Column(String(500), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships
@@ -35,6 +39,10 @@ class Goal(Base):
     # Composite index for quick lookups
     __table_args__ = (
         Index('idx_goals_website_event', 'website_id', 'event_name'),
+        CheckConstraint(
+            '(event_name IS NOT NULL) <> (path_pattern IS NOT NULL)',
+            name='goals_event_or_path',
+        ),
     )
 
     def __repr__(self) -> str:

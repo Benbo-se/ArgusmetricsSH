@@ -1209,6 +1209,7 @@ async def website_goals(
             "id": goal.id,
             "name": goal.name,
             "event_name": goal.event_name,
+            "path_pattern": goal.path_pattern,
             "created_at": goal.created_at.isoformat() if goal.created_at else None,
             **activity["goals"].get(goal.id, quiet),
             **spent.get(goal.id, nothing),

@@ -1365,3 +1365,39 @@ code, pre, kbd, .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono
     color: var(--text-muted);
 }
 .goal-revenue b { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+
+/* A goal counts an event or a page (#208). On the card, the word before the
+   name of the thing; in the form, the choice between the two. */
+.goal-what { display: flex; align-items: baseline; gap: .4rem; min-width: 0; }
+.goal-what code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-kind {
+    flex: none;
+    font-size: .6875rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+.goal-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.goal-kinds button {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+    padding: .6rem .75rem;
+    text-align: left;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface-card);
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+.goal-kinds button b { font-size: .875rem; font-weight: 600; color: var(--text-primary); }
+.goal-kinds button span { font-size: .75rem; line-height: 1.35; color: var(--text-muted); }
+.goal-kinds button:hover { background: var(--surface-hover); }
+.goal-kinds button.is-on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+.goal-kinds button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 420px) { .goal-kinds { grid-template-columns: 1fr; } }

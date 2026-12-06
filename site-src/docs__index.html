@@ -785,14 +785,33 @@ export default function Document() {
                             Track important business metrics like signups, purchases, or form submissions.
                         </p>
 
-                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Setting Up Goals</h3>
+                        <p class="text-gray-700 mb-4">
+                            A goal counts one of two things: a page a visitor reaches, or an event your site sends. The first needs no code at all.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">A goal on a page</h3>
+                        <p class="text-gray-700 mb-4">
+                            Most conversions end on a page of their own: the thank-you page after an order, the confirmation after a booking. Open "Goals", click "Create New Goal", choose "A page is visited" and give the path of that page. Every visit to it counts from then on.
+                        </p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li>The path is compared without the domain and without anything after a question mark, so <code>/thanks?order=17</code> reaches a goal on <code>/thanks</code>.</li>
+                            <li>A star stands for anything: <code>/order/*/done</code> matches <code>/order/1042/done</code>, and <code>/thanks*</code> matches <code>/thanks-for-booking</code>.</li>
+                            <li>A trailing slash makes no difference.</li>
+                            <li>Visits from before the goal existed are not counted, and changing the page later does not rewrite what was already counted.</li>
+                        </ul>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">A goal on an event</h3>
                         <ol class="list-decimal list-inside space-y-2 text-gray-700 ml-4 mb-4">
-                            <li>Go to your website dashboard</li>
-                            <li>Click "Goals" tab</li>
-                            <li>Click "Create Goal"</li>
-                            <li>Enter goal name (e.g., "signup", "purchase")</li>
-                            <li>Track events with that name</li>
+                            <li>Open "Goals" and click "Create New Goal"</li>
+                            <li>Choose "An event is sent"</li>
+                            <li>Enter the event name (e.g., "signup", "purchase")</li>
+                            <li>Send events with that name from your site, or from your server</li>
                         </ol>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">What a goal card shows</h3>
+                        <p class="text-gray-700 mb-4">
+                            Conversions in the period, the share of the period's visitors who converted at least once, and a line over time. When the site records orders, the card also shows what the visitors who reached the goal went on to spend, net of refunds. The Campaigns page counts conversions and revenue per source, medium and campaign.
+                        </p>
 
                         <div class="bg-blue-50 border-l-4 border-blue-600 p-4 mb-4">
                             <p class="text-sm text-blue-900">
