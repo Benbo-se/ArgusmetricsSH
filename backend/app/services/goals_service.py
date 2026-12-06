@@ -5,7 +5,7 @@ import logging
 from typing import Optional, Dict, List, Tuple
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
-from sqlalchemy import func, and_, distinct
+from sqlalchemy import func, and_, distinct, text
 
 from app.models.pageview import Pageview
 from app.models.website import Website
@@ -16,6 +16,75 @@ from app.services.website_lookup import resolve_tracking_code
 from app.services.usage_service import LIMIT_MESSAGE, may_record
 
 logger = logging.getLogger(__name__)
+
+
+def normalise_path_pattern(pattern: str) -> str:
+    """A page goal's pattern as it is stored: "/thanks", "/order/*/done".
+
+    A path, compared without its query string, where * stands for anything.
+    The trailing slash is dropped so "/thanks/" and "/thanks" are one page,
+    which is how the same page turns up depending on who linked to it.
+
+    Raises ValueError with a sentence for the person typing, since this is
+    what the form shows when it refuses.
+    """
+    pattern = (pattern or "").strip()
+    if not pattern.startswith("/"):
+        raise ValueError("A page starts with a slash, like /thanks")
+    if "?" in pattern or "#" in pattern:
+        raise ValueError("Leave out everything from the ? or # on: a page is compared without it")
+    if any(ch.isspace() for ch in pattern):
+        raise ValueError("A page cannot contain spaces")
+    if len(pattern) > 500:
+        raise ValueError("That is longer than a page address can be here (500 characters)")
+    while "**" in pattern:
+        pattern = pattern.replace("**", "*")
+    if len(pattern) > 1:
+        pattern = pattern.rstrip("/") or "/"
+    return pattern
+
+
+#: The pattern as a LIKE pattern, in SQL, so matching a pageview against every
+#: page goal of its website is one statement. Backslash, % and _ are escaped
+#: before * becomes %: a goal on /50%_off must not match /50xyoff.
+_PATTERN_AS_LIKE = (
+    "replace(replace(replace(replace(g.path_pattern,"
+    " '\\', '\\\\'), '%', '\\%'), '_', '\\_'), '*', '%')"
+)
+
+
+def record_page_goals(db: Session, website_id: int, path: str, visitor_hash: str) -> int:
+    """Record a conversion for every page goal this pageview reaches.
+
+    One INSERT ... SELECT, so a website with no page goals pays one statement
+    and no round trip of rows. Called inside the pageview's transaction, in
+    the tracking context, which may read the website's goals and insert its
+    conversions and nothing else.
+
+    Every matching pageview is a conversion, as every matching event is: a
+    reload of the thank-you page is two conversions by one converter, and the
+    rate counts converters.
+    """
+    page = (path or "").partition("?")[0].partition("#")[0]
+    if len(page) > 1:
+        page = page.rstrip("/") or "/"
+    if not page.startswith("/"):
+        return 0
+    result = db.execute(
+        text(
+            "INSERT INTO goal_conversions (goal_id, website_id, visitor_hash, timestamp)"
+            " SELECT g.id, g.website_id, :visitor, :at FROM goals g"
+            " WHERE g.website_id = :website AND g.path_pattern IS NOT NULL"
+            f"   AND :page LIKE {_PATTERN_AS_LIKE} ESCAPE '\\'"
+        ),
+        {
+            "visitor": visitor_hash,
+            "at": datetime.now(timezone.utc),
+            "website": website_id,
+            "page": page,
+        },
+    )
+    return result.rowcount or 0
 
 
 def goal_conversion_stats(
@@ -189,25 +258,38 @@ class GoalsService:
         self,
         website_id: int,
         name: str,
-        event_name: str
+        event_name: Optional[str] = None,
+        path_pattern: Optional[str] = None,
     ) -> Optional[Goal]:
-        """Create a new goal for a website."""
-        logger.info(f"Creating goal: website_id={website_id}, name={name}, event={event_name}")
+        """Create a new goal for a website: an event, or a page.
+
+        Returns None when the website already has a goal on the same event or
+        the same page. `path_pattern` is expected normalised.
+        """
+        logger.info(
+            f"Creating goal: website_id={website_id}, name={name}, "
+            f"event={event_name}, page={path_pattern}"
+        )
 
         try:
-            existing = self.db.query(Goal).filter(
-                Goal.website_id == website_id,
-                Goal.event_name == event_name
-            ).first()
+            same = (
+                Goal.path_pattern == path_pattern
+                if path_pattern is not None
+                else Goal.event_name == event_name
+            )
+            existing = self.db.query(Goal).filter(Goal.website_id == website_id, same).first()
 
             if existing:
-                logger.warning(f"Goal with event_name '{event_name}' already exists")
+                logger.warning(
+                    f"Goal on '{path_pattern or event_name}' already exists"
+                )
                 return None
 
             goal = Goal(
                 website_id=website_id,
                 name=name,
-                event_name=event_name
+                event_name=None if path_pattern is not None else event_name,
+                path_pattern=path_pattern,
             )
 
             self.db.add(goal)
@@ -321,6 +403,7 @@ class GoalsService:
                     "goal_id": goal.id,
                     "name": goal.name,
                     "event_name": goal.event_name,
+                    "path_pattern": goal.path_pattern,
                     "conversions": row["conversions"],
                     "converters": row["converters"],
                     "conversion_rate": row["rate"],

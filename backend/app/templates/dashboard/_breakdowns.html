@@ -232,7 +232,7 @@
     <div class="rank-row" data-share="{{ goal.conversions }}">
         <span class="rank-label">
             <span class="rank-text">{{ goal.name }}</span>
-            <span class="rank-sub font-mono">{{ goal.event_name }}</span>
+            <span class="rank-sub font-mono">{{ goal.path_pattern or goal.event_name }}</span>
         </span>
         <span class="rank-count">{{ goal.conversions | format_number }}</span>
         <span class="rank-pct is-wide">{{ goal.conversion_rate }}%</span>

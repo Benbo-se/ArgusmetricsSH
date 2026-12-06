@@ -810,13 +810,18 @@ async def create_goal(
     goal = analytics_service.create_goal(
         website_id=website_id,
         name=goal_data.name,
-        event_name=goal_data.event_name
+        event_name=goal_data.event_name,
+        path_pattern=goal_data.path_pattern,
     )
 
     if not goal:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Goal with this event name already exists"
+            detail=(
+                "Goal on this page already exists"
+                if goal_data.path_pattern is not None
+                else "Goal with this event name already exists"
+            )
         )
 
     return GoalResponse.model_validate(goal)
@@ -1070,23 +1075,34 @@ async def update_goal(
     if not goal:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Goal not found")
 
-    # Check if new event_name conflicts with another goal
-    if goal_data.event_name != goal.event_name:
+    # Check if what the goal counts now conflicts with another goal
+    on_page = goal_data.path_pattern is not None
+    changed = (
+        goal_data.path_pattern != goal.path_pattern
+        or goal_data.event_name != goal.event_name
+    )
+    if changed:
         existing = db.query(Goal).filter(
             Goal.website_id == website_id,
-            Goal.event_name == goal_data.event_name,
+            Goal.path_pattern == goal_data.path_pattern if on_page
+            else Goal.event_name == goal_data.event_name,
             Goal.id != goal_id
         ).first()
 
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Another goal with this event name already exists"
+                detail=(
+                    "Another goal on this page already exists" if on_page
+                    else "Another goal with this event name already exists"
+                )
             )
 
-    # Update the goal
+    # Update the goal. What was counted before stays counted: the history is
+    # what happened under the old definition, and it is not rewritten.
     goal.name = goal_data.name
     goal.event_name = goal_data.event_name
+    goal.path_pattern = goal_data.path_pattern
 
     db.commit()
     db.refresh(goal)

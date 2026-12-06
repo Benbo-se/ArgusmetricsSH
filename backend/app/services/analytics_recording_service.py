@@ -24,6 +24,7 @@ from app.utils.security import generate_visitor_hash
 from app.services.website_lookup import resolve_tracking_code
 from app.services.usage_service import LIMIT_MESSAGE, may_record
 from app.services import visitor_dimensions
+from app.services.goals_service import record_page_goals
 
 logger = logging.getLogger(__name__)
 
@@ -439,6 +440,7 @@ class AnalyticsRecordingService:
             # through a funnel.
             if not self.last_pageview_kept_out:
                 self._record_funnel_steps(website.id, path, visitor_hash)
+                self._record_page_goals(website.id, path, visitor_hash)
             self.db.commit()
 
             logger.info(
@@ -451,6 +453,21 @@ class AnalyticsRecordingService:
             self.db.rollback()
             logger.error(f"Error recording pageview: {e}", exc_info=True)
             return False, "Failed to record pageview"
+
+    def _record_page_goals(self, website_id: int, path: str, visitor_hash: str) -> None:
+        """Count this pageview towards the goals that are a page (#208).
+
+        Inside the pageview's transaction and behind a savepoint: a goal
+        problem must not cost the pageview, and a failed statement would
+        otherwise leave the transaction unusable for the commit that follows.
+        """
+        try:
+            with self.db.begin_nested():
+                reached = record_page_goals(self.db, website_id, path, visitor_hash)
+            if reached:
+                logger.info(f"Page goal reached: website_id={website_id}, goals={reached}")
+        except Exception as e:
+            logger.error(f"Error recording page goals: {e}", exc_info=True)
 
     def _record_funnel_steps(self, website_id: int, path: str, visitor_hash: str) -> None:
         """

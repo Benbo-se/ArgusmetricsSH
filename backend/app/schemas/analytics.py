@@ -6,7 +6,7 @@ Defines request and response models for:
 - Dashboard statistics
 - Realtime analytics
 """
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from typing import Optional, Dict, List, Any, Literal
 from datetime import datetime
 
@@ -590,9 +590,13 @@ class GoalCreate(BaseModel):
     """
     Schema for creating a new goal.
 
+    A goal counts an event the site sends, or a page a visitor reaches. One
+    of `event_name` and `path_pattern`, never both.
+
     Attributes:
         name: Human-readable goal name (e.g., "Newsletter Signup")
         event_name: Event identifier for tracking (e.g., "newsletter_signup")
+        path_pattern: The page that counts (e.g., "/thanks", "/order/*/done")
     """
     name: str = Field(
         ...,
@@ -601,14 +605,33 @@ class GoalCreate(BaseModel):
         max_length=255,
         example="Newsletter Signup"
     )
-    event_name: str = Field(
-        ...,
-        description="Event identifier used in tracking code",
+    event_name: Optional[str] = Field(
+        None,
+        description="Event identifier used in tracking code, for a goal that counts an event",
         min_length=1,
         max_length=255,
         pattern="^[a-z0-9_]+$",
         example="newsletter_signup"
     )
+    path_pattern: Optional[str] = Field(
+        None,
+        description=(
+            "The page that counts, for a goal that counts a pageview. A path "
+            "without its query string, where * stands for anything."
+        ),
+        max_length=500,
+        example="/thanks"
+    )
+
+    @model_validator(mode="after")
+    def _event_or_page(self):
+        from app.services.goals_service import normalise_path_pattern
+
+        if (self.event_name is None) == (self.path_pattern is None):
+            raise ValueError("A goal counts an event or a page: give event_name or path_pattern, not both")
+        if self.path_pattern is not None:
+            self.path_pattern = normalise_path_pattern(self.path_pattern)
+        return self
 
     class Config:
         json_schema_extra = {
@@ -627,13 +650,15 @@ class GoalResponse(BaseModel):
         id: Goal ID
         website_id: Website ID
         name: Goal name
-        event_name: Event identifier
+        event_name: Event identifier, for a goal that counts an event
+        path_pattern: The page that counts, for a goal that counts a pageview
         created_at: When goal was created
     """
     id: int
     website_id: int
     name: str
-    event_name: str
+    event_name: Optional[str] = None
+    path_pattern: Optional[str] = None
     created_at: datetime
 
     class Config:

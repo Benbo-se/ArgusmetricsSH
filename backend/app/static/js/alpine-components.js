@@ -389,6 +389,10 @@ document.addEventListener('alpine:init', () => {
         deletingGoal: null,
         name: '',
         eventName: '',
+        //: 'event' for a goal that counts something the site sends, 'page'
+        //: for one that counts a visit to a page.
+        kind: 'event',
+        pagePath: '',
         //: True once the event name has been typed in directly, after which
         //: it stops following the label.
         eventNameEdited: false,
@@ -396,6 +400,15 @@ document.addEventListener('alpine:init', () => {
         // x-model targets. See modelFor.
         get formName() { return modelFor(this, 'name') },
         get formEventName() { return modelFor(this, 'eventName') },
+        get formPagePath() { return modelFor(this, 'pagePath') },
+        get isEventKind() { return this.kind === 'event' },
+        get isPageKind() { return this.kind === 'page' },
+        get eventKindClass() { return this.kind === 'event' ? 'is-on' : '' },
+        get pageKindClass() { return this.kind === 'page' ? 'is-on' : '' },
+        get eventKindPressed() { return this.kind === 'event' ? 'true' : 'false' },
+        get pageKindPressed() { return this.kind === 'page' ? 'true' : 'false' },
+        chooseEvent() { this.kind = 'event' },
+        choosePage() { this.kind = 'page' },
         loading: false,
         error: null,
 
@@ -432,6 +445,8 @@ document.addEventListener('alpine:init', () => {
             this.name = ''
             this.eventName = ''
             this.eventNameEdited = false
+            this.kind = 'event'
+            this.pagePath = ''
             this.editingGoal = null
             this.error = null
         },
@@ -481,7 +496,9 @@ document.addEventListener('alpine:init', () => {
         openEdit(goal) {
             this.editingGoal = goal
             this.name = goal.name
-            this.eventName = goal.event_name
+            this.kind = goal.path_pattern ? 'page' : 'event'
+            this.pagePath = goal.path_pattern || ''
+            this.eventName = goal.event_name || ''
             // Editing an existing goal: its event name is already the
             // customer's, and renaming the goal must not silently change the
             // name their site is sending.
@@ -566,7 +583,9 @@ document.addEventListener('alpine:init', () => {
         async saveGoal() {
             this.loading = true
             this.error = null
-            const body = { name: this.name, event_name: this.eventName }
+            const body = this.kind === 'page'
+                ? { name: this.name, path_pattern: this.pagePath.trim() }
+                : { name: this.name, event_name: this.eventName }
 
             try {
                 const editing = this.editingGoal
@@ -583,7 +602,14 @@ document.addEventListener('alpine:init', () => {
                 const data = await response.json()
 
                 if (!response.ok) {
-                    this.error = data.detail || data.message || 'Failed to save goal'
+                    // A refused field arrives as a list of problems, each
+                    // with the sentence the server wrote for the person
+                    // typing behind pydantic's own prefix.
+                    const first = Array.isArray(data.details) ? data.details[0] : null
+                    const refused = first && first.msg
+                        ? first.msg.replace(/^Value error, /, '')
+                        : null
+                    this.error = refused || data.detail || data.message || 'Failed to save goal'
                     return
                 }
 
@@ -665,6 +691,9 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             window.addEventListener('goal-converted', (event) => {
+                // A page goal has no event name, and an event without one
+                // must not be taken for it.
+                if (!this.goal.event_name) return
                 if (!event.detail || event.detail.eventName !== this.goal.event_name) return
                 this.live += 1
                 this.justConverted = false
@@ -685,7 +714,8 @@ document.addEventListener('alpine:init', () => {
         // sound, so Edit opened an empty dialog and Update would have written
         // blanks over the goal.
         get rowName() { return this.goal.name },
-        get rowEventName() { return this.goal.event_name },
+        get rowEventName() { return this.goal.path_pattern || this.goal.event_name },
+        get rowKind() { return this.goal.path_pattern ? 'Page' : 'Event' },
         get rowCreatedAt() {
             return new Date(this.goal.created_at).toLocaleDateString()
         },

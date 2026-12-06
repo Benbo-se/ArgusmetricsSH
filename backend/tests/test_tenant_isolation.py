@@ -472,6 +472,48 @@ class TestConfigurationTables:
             text("UPDATE goals SET name = 'hijacked' WHERE event_name = 'alice-goal'")
         ).rowcount == 0, "the tracking context changed a goal"
 
+    def test_a_pageview_reaches_only_its_own_websites_page_goals(self, tenants):
+        """A goal can be a page, and the tracker records it as it records the
+        pageview (#208): one INSERT ... SELECT over the goals it may read.
+
+        Run as the production role on purpose. As the table owner this passes
+        whatever the policies say, and what it has to prove is that the
+        tracking context can do it at all, and only for the website it
+        resolved.
+        """
+        from app.services.goals_service import record_page_goals
+
+        conn, made = tenants
+        _context(conn, "job")
+        for who in ("alice", "bob"):
+            conn.execute(
+                text(
+                    "INSERT INTO goals (website_id, name, path_pattern, created_at) "
+                    "VALUES (:w, :n, '/thanks*', now())"
+                ),
+                {"w": made[who]["website_id"], "n": f"{who}-page-goal"},
+            )
+
+        _context(conn, "tracking", website_id=made["alice"]["website_id"])
+        assert record_page_goals(conn, made["alice"]["website_id"], "/thanks?o=1", "v" * 64) == 1, (
+            "the tracking context cannot record a page goal for its own website"
+        )
+        assert record_page_goals(conn, made["bob"]["website_id"], "/thanks", "v" * 64) == 0, (
+            "the tracking context recorded a page goal for another website"
+        )
+
+        _context(conn, "job")
+        reached = {
+            r[0]
+            for r in conn.execute(
+                text(
+                    "SELECT g.name FROM goal_conversions c JOIN goals g ON g.id = c.goal_id"
+                    " WHERE g.name LIKE '%-page-goal'"
+                )
+            )
+        }
+        assert reached == {"alice-page-goal"}
+
     def test_a_viewer_cannot_create_a_goal(self, tenants):
         """Reading takes any role, writing takes owner or admin."""
         conn, made = tenants
