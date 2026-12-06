@@ -1992,8 +1992,16 @@ document.addEventListener('alpine:init', () => {
         spikeThreshold: 2.0,
         websiteId: '',
 
+        dropOn: true,
+        webhookUrl: '',
+        testing: false,
+        testResult: '',
+        testDelivered: false,
+
         get enabled() { return modelFor(this, 'alertsOn') },
         get threshold() { return modelFor(this, 'spikeThreshold') },
+        get dropEnabled() { return modelFor(this, 'dropOn') },
+        get webhook() { return modelFor(this, 'webhookUrl') },
         saving: false,
         showSuccess: false,
         errorMessage: '',
@@ -2002,6 +2010,51 @@ document.addEventListener('alpine:init', () => {
             this.websiteId = this.$el.dataset.websiteId
             this.alertsOn = this.$el.dataset.enabled === 'true'
             this.spikeThreshold = Number(this.$el.dataset.threshold || 2.0)
+            this.dropOn = this.$el.dataset.drop !== 'false'
+            this.webhookUrl = this.$el.dataset.webhook || ''
+        },
+
+        get isTesting() { return this.testing },
+        get isNotTesting() { return !this.testing },
+        get cannotTest() { return this.testing || !this.webhookUrl.trim() },
+        get hasTestResult() { return !!this.testResult },
+        get testClass() { return this.testDelivered ? 'text-green-700' : 'text-red-700' },
+
+        /** A refused address comes back as a validation error whose message
+         *  is a sentence written for this form. */
+        refusal(data, fallback) {
+            const first = data.details && data.details[0] && data.details[0].msg
+            return first
+                ? first.replace(/^Value error, /, '')
+                : (data.message || data.detail || fallback)
+        },
+
+        async testWebhook() {
+            if (this.cannotTest) return
+            this.testing = true
+            this.testResult = ''
+            try {
+                const response = await fetch(
+                    `/api/v1/analytics/alerts/${this.websiteId}/test-webhook`,
+                    {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ webhook_url: this.webhookUrl.trim() }),
+                    }
+                )
+                const data = await response.json()
+                this.testDelivered = response.ok && !!data.delivered
+                this.testResult = response.ok
+                    ? data.detail
+                    : this.refusal(data, 'Could not send the test')
+            } catch (error) {
+                console.error('Error testing the webhook:', error)
+                this.testDelivered = false
+                this.testResult = 'Network error. Please try again.'
+            } finally {
+                this.testing = false
+            }
         },
 
         get isEnabled() { return this.alertsOn },
@@ -2030,13 +2083,14 @@ document.addEventListener('alpine:init', () => {
                         body: JSON.stringify({
                             spike_threshold: parseFloat(this.spikeThreshold),
                             email_enabled: this.alertsOn,
+                            drop_enabled: this.dropOn,
+                            webhook_url: this.webhookUrl.trim(),
                         }),
                     }
                 )
                 const data = await response.json()
                 if (!response.ok) {
-                    this.errorMessage =
-                        data.message || data.detail || 'Failed to save alert settings'
+                    this.errorMessage = this.refusal(data, 'Failed to save alert settings')
                     return
                 }
                 this.showSuccess = true

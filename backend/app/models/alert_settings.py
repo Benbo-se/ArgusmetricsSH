@@ -3,7 +3,7 @@ Alert Settings model for configuring traffic spike alerts.
 
 Allows users to configure when they should receive alerts about unusual traffic.
 """
-from sqlalchemy import Column, DateTime, Integer, Float, Boolean, ForeignKey, String
+from sqlalchemy import Column, DateTime, Integer, Float, Boolean, ForeignKey, String, text
 from sqlalchemy.sql import func
 from app.database import Base
 
@@ -29,6 +29,12 @@ class AlertSettings(Base):
     alert_email = Column(String(255), nullable=False)
     # When the last alert went out; the check stays quiet for a cooldown after.
     last_alerted_at = Column(DateTime(timezone=True), nullable=True)
+    # Whether an hour with no pageviews, where there are always some, is
+    # reported (#217). Its cooldown is its own.
+    drop_enabled = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    last_drop_alerted_at = Column(DateTime(timezone=True), nullable=True)
+    # Where alerts are also posted as JSON, when the owner gave an address.
+    webhook_url = Column(String(500), nullable=True)
 
     def __repr__(self) -> str:
         return f"<AlertSettings(website_id={self.website_id}, threshold={self.spike_threshold}x)>"

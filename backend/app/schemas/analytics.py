@@ -833,13 +833,46 @@ class AlertSettingsUpdate(BaseModel):
         spike_threshold: Traffic spike threshold multiplier (1.5 = 150%)
         email_enabled: Whether to send email alerts
     """
+    # Up to ten times, which is as far as the page's slider goes. The limit
+    # was 5.0, so the upper half of the slider saved nothing and said why
+    # only in a validation error.
     spike_threshold: float = Field(
         default=2.0,
         ge=1.5,
-        le=5.0,
+        le=10.0,
         description="Traffic spike threshold (1.5 = 150%, 2.0 = 200%)"
     )
     email_enabled: bool = Field(default=True)
+    # None leaves the stored value alone, for a client that predates them.
+    drop_enabled: Optional[bool] = Field(
+        default=None, description="Report an hour with no pageviews where there are always some"
+    )
+    webhook_url: Optional[str] = Field(
+        default=None, max_length=500,
+        description="Where alerts are also posted as JSON. An empty string removes it."
+    )
+
+    @field_validator("webhook_url")
+    @classmethod
+    def _a_public_https_address(cls, value):
+        if value is None or not value.strip():
+            return value if value is None else ""
+        from app.services.webhook_service import normalise_url
+
+        return normalise_url(value)
+
+
+class WebhookTestRequest(BaseModel):
+    """An address to send a test alert to, before or after saving it."""
+
+    webhook_url: str = Field(..., max_length=500)
+
+    @field_validator("webhook_url")
+    @classmethod
+    def _a_public_https_address(cls, value):
+        from app.services.webhook_service import normalise_url
+
+        return normalise_url(value)
 
 
 class AlertSettingsResponse(BaseModel):
@@ -856,6 +889,8 @@ class AlertSettingsResponse(BaseModel):
     spike_threshold: float
     email_enabled: bool
     alert_email: str
+    drop_enabled: bool = True
+    webhook_url: Optional[str] = None
 
     class Config:
         from_attributes = True
