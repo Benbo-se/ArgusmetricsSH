@@ -24,6 +24,7 @@
         <a href="#alerts">Alerts</a>
         <a href="#timezone">Time zone</a>
         <a href="#hosting-traffic">Hosting traffic</a>
+        <a href="#blocking">Blocked traffic</a>
         <a href="#tokens">API tokens</a>
         <a href="#details">Details</a>
         <a href="#danger">Delete</a>
@@ -765,6 +766,92 @@ export default function Custom404() {
                 </button>
             </div>
         </div>
+    </div>
+
+    <!-- The website's own blocking rules (#221) -->
+    <div id="blocking" class="settings-section bg-white rounded-lg shadow p-6 mb-6"
+         x-data="blockRules"
+         data-website-id="{{ website.id }}"
+         data-own-address="{{ own_address or '' }}">
+        <div class="mb-4">
+            <h2 class="text-lg font-semibold text-gray-900">Blocked Traffic</h2>
+            <p class="text-sm text-gray-600 mt-1">
+                Traffic you do not want in {{ website.name }}'s statistics: your
+                own office, a spam referrer, a country you do not serve, the
+                staging site. What matches a rule is not stored at all.
+            </p>
+        </div>
+
+        <ul class="token-list mb-5" x-show="hasRules" data-block-list>
+            <template x-for="(rule, index) in rules" :key="index">
+                <li x-data="blockRuleRow" class="token-row" data-block-rule>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="token-kind is-read" x-text="kindLabel"></span>
+                            <span class="block-value" x-text="rowValue"></span>
+                        </div>
+                        <div class="text-xs text-gray-500 mt-0.5" x-text="rowActivity" data-block-activity></div>
+                    </div>
+                    <div class="flex items-center gap-3 text-sm">
+                        <button type="button" x-show="isNotAsking" @click="ask"
+                                class="text-gray-500 hover:text-red-700">Delete</button>
+                        <span x-show="isAsking" class="text-gray-700">That traffic is counted again from now on.</span>
+                        <button type="button" x-show="isAsking" @click="confirmDelete"
+                                class="font-medium text-red-700 hover:text-red-900">Delete it</button>
+                        <button type="button" x-show="isAsking" @click="keep"
+                                class="text-gray-500 hover:text-gray-900">Keep</button>
+                    </div>
+                </li>
+            </template>
+        </ul>
+        <p class="text-sm text-gray-500 mb-5" x-show="hasNoRules">No rules yet. Everything that is not a bot is counted.</p>
+
+        <form @submit.prevent="create" class="space-y-3" data-block-form>
+            <div class="flex flex-wrap items-end gap-3">
+                <div>
+                    <label for="block-kind" class="block text-sm font-medium text-gray-700 mb-1">Leave out</label>
+                    <select id="block-kind" x-model="chosenKind"
+                            class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                        <option value="ip">An IP address or range</option>
+                        <option value="country">A country</option>
+                        <option value="path">A page</option>
+                        <option value="referrer">A referrer</option>
+                        <option value="hostname">A hostname</option>
+                    </select>
+                </div>
+                <div class="token-name-field">
+                    <label for="block-value" class="block text-sm font-medium text-gray-700 mb-1" x-text="valueLabel"></label>
+                    <input type="text" id="block-value" x-model="chosenValue" maxlength="500" required
+                           :placeholder="valuePlaceholder" autocomplete="off" spellcheck="false"
+                           class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <button type="submit" :disabled="isSaving" :class="saveClass"
+                        class="px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                    <span x-show="isNotSaving">Add rule</span>
+                    <span x-show="isSaving">Adding...</span>
+                </button>
+            </div>
+
+            <p class="text-sm text-gray-600" x-text="kindHelp" data-block-help></p>
+
+            <p class="text-sm text-gray-600" x-show="canUseOwnAddress">
+                You are at <span class="block-value" x-text="ownAddress"></span> right now.
+                <button type="button" @click="useOwnAddress" class="text-blue-600 hover:underline" data-block-own>Use it</button>
+            </p>
+
+            <div x-show="hasError" x-transition class="rounded-md bg-red-50 p-4">
+                <p class="text-sm font-medium text-red-800" x-text="errorMessage" data-block-error></p>
+            </div>
+        </form>
+
+        <p class="text-sm text-gray-500 mt-4">
+            <svg class="ico" aria-hidden="true"><use href="{{ static_url('img/icons.svg') }}#i-info"></use></svg>
+            A rule acts on what arrives after it is made. What was counted before
+            stays, and what a rule turned away cannot be brought back by deleting
+            it. The address in a rule is the one you typed: visitors' addresses
+            are still never stored.
+            <a href="/docs/#blocking" class="text-blue-600 hover:underline">How rules match</a>.
+        </p>
     </div>
 
     <!-- API tokens: reading the statistics, and sending events from a server (#211) -->

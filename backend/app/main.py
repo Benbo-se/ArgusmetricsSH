@@ -540,7 +540,7 @@ async def sitemap_xml():
 
 
 # Import and include routers
-from app.routers import waitlist, auth, websites, analytics, dashboard, websocket, dashboard_password, email_reports, revenue, funnels, anomaly, annotations, account, mcp_endpoint, server_events
+from app.routers import waitlist, auth, websites, analytics, dashboard, websocket, dashboard_password, email_reports, revenue, funnels, anomaly, annotations, block_rules, account, mcp_endpoint, server_events
 
 app.include_router(
     auth.router,
@@ -593,6 +593,13 @@ app.include_router(
     annotations.router,
     prefix=f"{settings.API_V1_PREFIX}",
     tags=["Annotations"],
+)
+
+# Include blocking rules router (what a website leaves out)
+app.include_router(
+    block_rules.router,
+    prefix=f"{settings.API_V1_PREFIX}",
+    tags=["Block rules"],
 )
 
 # Include anomaly detection router

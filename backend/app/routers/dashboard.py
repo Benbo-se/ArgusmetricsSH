@@ -21,6 +21,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
+from app.utils.network import get_client_ip
 from app.database import get_db, set_rls_context
 from app.services.analytics_service import AnalyticsService
 from app.services.website_service import WebsiteService
@@ -1084,6 +1085,10 @@ async def website_settings(
         )[website.id],
         "site_timezone": site_timezone(website),
         "timezone_choices": timezone_choices(),
+        # Shown beside the blocking rules, so "leave my own visits out" is
+        # one click and nobody has to look their address up. Sent to the
+        # person it belongs to and written nowhere.
+        "own_address": get_client_ip(request),
     })
 
 

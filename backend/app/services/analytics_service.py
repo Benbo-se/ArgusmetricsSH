@@ -49,6 +49,12 @@ class AnalyticsService:
         is left out of the statistics. See AnalyticsRecordingService."""
         return self._recording.last_pageview_kept_out
 
+    @property
+    def last_pageview_blocked(self) -> Optional[str]:
+        """Which of the website's own rules turned the last pageview away,
+        as a line for the debug console, or None."""
+        return self._recording.last_pageview_blocked
+
     def record_custom_event(self, *args, **kwargs) -> Tuple[bool, str]:
         return self._recording.record_custom_event(*args, **kwargs)
 
