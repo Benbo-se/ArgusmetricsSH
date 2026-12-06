@@ -59,6 +59,7 @@
     'data-exclude-outbound': 'excludeOutbound',
     'data-exclude-paths': 'excludePaths',
     'data-mask-path-tokens': 'maskPathTokens',
+    'data-hash-routing': 'hashRouting',
     'data-track-localhost': 'trackLocalhost'
   };
 
@@ -196,6 +197,27 @@
   }
 
   /**
+   * The page's path, which on a site routed in the fragment is not
+   * location.pathname (#177).
+   *
+   * A single-page app with hash routing keeps one pathname for every page
+   * and puts the route after the #: /#/pricing, /app/#!/users/7. Measured by
+   * pathname the whole site is one page, viewed once. With
+   * data-hash-routing="true" the route is read as the path it stands for:
+   * /pricing, /app/users/7. Anything after a ? inside the fragment is left
+   * out, as a query string there is as likely to carry a token as any other.
+   *
+   * Off unless asked for, and only for a fragment that starts with / or !/.
+   * An ordinary #section is a place on a page, not a page.
+   */
+  function routePath() {
+    var pathname = window.location.pathname;
+    if (setting('data-hash-routing') !== 'true') return pathname;
+    var route = /^#!?(\/[^?]*)/.exec(window.location.hash || '');
+    return route ? pathname.replace(/\/+$/, '') + route[1] : pathname;
+  }
+
+  /**
    * Pages the site has asked to be left out, with data-exclude-paths (#280).
    *
    *     data-exclude-paths="/admin, /aktivera/*"
@@ -213,7 +235,7 @@
     var raw = setting('data-exclude-paths');
     if (!raw) return false;
 
-    var path = window.location.pathname.replace(/\/+$/, '') || '/';
+    var path = routePath().replace(/\/+$/, '') || '/';
     return raw.split(',').some(function(pattern) {
       pattern = pattern.trim();
       if (!pattern) return false;
@@ -301,7 +323,7 @@
    * the path itself masked
    */
   function getPath() {
-    var pathname = maskPath(window.location.pathname);
+    var pathname = maskPath(routePath());
     var search = window.location.search;
     if (search) {
       var params = new URLSearchParams(search);
@@ -1035,6 +1057,9 @@
 
     // Track on popstate (back/forward buttons)
     window.addEventListener('popstate', onNavigate);
+    // And on a change of fragment, which is a page change on a site with
+    // data-hash-routing and the same path, so nothing, on any other.
+    window.addEventListener('hashchange', onNavigate);
 
     // Report on the way out. visibilitychange covers the case a browser
     // discards the page without ever firing pagehide, which is most mobile

@@ -124,6 +124,11 @@ you know carry a token, use `data-exclude-paths`.
 If your real page names look like that and you want them as they are, turn it
 off with `data-mask-path-tokens="false"`.
 
+A site that keeps its route after the `#` (`/#/pricing`) has one pathname for
+every page. With `data-hash-routing="true"` the route is read as the path it
+stands for: `/#/pricing` is counted as `/pricing`. Only a fragment that starts
+with `/` or `!/` counts, and anything after a `?` inside it is left out.
+
 ### Loaded More Than Once
 
 The script starts once per page. A second copy (a tag manager firing twice, a

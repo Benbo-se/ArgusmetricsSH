@@ -585,6 +585,56 @@ test.describe('The tracker counts once and keeps secrets out of the path', () =>
         }));
     }
 
+    async function toHash(page: import('@playwright/test').Page, hash: string) {
+        await page.evaluate(to => { window.location.hash = to; }, hash);
+        await page.waitForTimeout(250);
+    }
+
+    test('a site routed in the fragment is measured page by page when asked (#177)', async ({ page }) => {
+        const sent = await site(page, 'data-hash-routing="true"');
+
+        await page.goto('http://shop.test/app/#/start');
+        await page.waitForTimeout(300);
+        await toHash(page, '#/pricing');
+        await toHash(page, '#!/users/7?token=abc');
+        // The same route again, and a place on the page, are not new pages.
+        await toHash(page, '#!/users/7?token=def');
+        // Back twice: once to the same route with the other query, which is
+        // not a page change, and once more to the page before.
+        for (let step = 0; step < 2; step++) {
+            await page.evaluate(() => history.back());
+            await page.waitForTimeout(250);
+        }
+
+        expect(sent.pageviews.map(p => p.path)).toEqual(
+            ['/app/start', '/app/pricing', '/app/users/7', '/app/pricing']
+        );
+        expect(JSON.stringify(sent.pageviews), 'what followed the ? in the fragment').not.toContain('abc');
+    });
+
+    test('without the setting a fragment is a place on the page, not a page (#177)', async ({ page }) => {
+        const sent = await site(page);
+
+        await page.goto('http://shop.test/a');
+        await page.waitForTimeout(300);
+        await toHash(page, '#/pricing');
+        await toHash(page, '#section');
+
+        expect(sent.pageviews.map(p => p.path)).toEqual(['/a']);
+    });
+
+    test('with the setting an ordinary anchor is still not a page, and excluded routes stay out (#177)', async ({ page }) => {
+        const sent = await site(page, 'data-hash-routing="true" data-exclude-paths="/admin"');
+
+        await page.goto('http://shop.test/');
+        await page.waitForTimeout(300);
+        await toHash(page, '#section');
+        await toHash(page, '#/admin/users');
+        await toHash(page, '#/pricing');
+
+        expect(sent.pageviews.map(p => p.path)).toEqual(['/', '/pricing']);
+    });
+
     test('a second copy of the script does not count anything twice (#279)', async ({ page }) => {
         const sent = await site(page, '', 2);
 
