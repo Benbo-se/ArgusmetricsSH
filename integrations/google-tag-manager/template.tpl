@@ -77,6 +77,13 @@ ___TEMPLATE_PARAMETERS___
     "simpleValueType": true,
     "help": "Comma-separated paths that are not tracked at all, e.g. /admin, /activate/*. A path without a star covers everything under it.",
     "valueValidators": []
+  },
+  {
+    "type": "CHECKBOX",
+    "name": "hashRouting",
+    "checkboxText": "The site keeps its route after the # (hash routing)",
+    "simpleValueType": true,
+    "help": "For a single-page app whose pages look like /#/pricing. The route is then counted as the path it stands for, /pricing. Leave off for every other site: an ordinary #section stays a place on a page."
   }
 ]
 
@@ -106,7 +113,9 @@ setInWindow('argusConfig', {
   trackingCode: data.trackingCode,
   apiEndpoint: base + '/api/v1/analytics/track',
   excludeOutbound: data.excludeOutbound || '',
-  excludePaths: data.excludePaths || ''
+  excludePaths: data.excludePaths || '',
+  // The tracker compares with the word, as it would read it from an attribute.
+  hashRouting: data.hashRouting ? 'true' : ''
 }, true);
 
 if (queryPermission('inject_script', scriptUrl)) {
@@ -237,7 +246,8 @@ scenarios:
       trackingCode: 'k3x9q2ab',
       instanceUrl: 'https://analytics.example.com/',
       excludeOutbound: 'shop.example.com',
-      excludePaths: '/admin'
+      excludePaths: '/admin',
+      hashRouting: true
     };
     let injected;
     let config;
@@ -249,6 +259,7 @@ scenarios:
     assertThat(config.apiEndpoint).isEqualTo('https://analytics.example.com/api/v1/analytics/track');
     assertThat(config.excludeOutbound).isEqualTo('shop.example.com');
     assertThat(config.excludePaths).isEqualTo('/admin');
+    assertThat(config.hashRouting).isEqualTo('true');
     assertApi('gtmOnSuccess').wasCalled();
 
 
