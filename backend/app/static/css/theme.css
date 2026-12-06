@@ -502,6 +502,14 @@ body {
     font-weight: 600;
     letter-spacing: .01em;
 }
+/* What a blocking rule matches: an address, a path, a host. Set in the
+   monospace face because one character off is a rule that matches nothing. */
+.block-value {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .85rem;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
 .token-kind.is-read { color: var(--brand-500); background: var(--brand-50); }
 .token-kind.is-events { color: var(--warn); background: var(--warn-soft); }
 .token-choice {

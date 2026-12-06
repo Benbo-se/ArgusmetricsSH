@@ -147,6 +147,8 @@ async def _record(
         )
         if not success:
             return REFUSED, message
+        if analytics_service.last_pageview_blocked:
+            return SKIPPED, analytics_service.last_pageview_blocked
         if analytics_service.last_pageview_kept_out:
             return RECORDED, f"{tracking.HOSTING_DETAIL}: stored, not counted"
         await tracking._tell_live_dashboards(db, tracking_code, "pageview", path=event.path)
@@ -156,6 +158,9 @@ async def _record(
         hosting = tracking.hosting_reason(db, tracking_code, ip)
         if hosting:
             return SKIPPED, hosting
+        blocked = tracking.blocked_reason(db, tracking_code, ip)
+        if blocked:
+            return SKIPPED, blocked
 
     if event.type == "event":
         analytics_service = AnalyticsService(db)

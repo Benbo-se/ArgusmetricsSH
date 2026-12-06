@@ -37,6 +37,17 @@ class TrackedWebsite:
     #: statistics (#103). Recording needs it to know whether anything may
     #: follow from a labelled pageview.
     exclude_datacenter: bool = True
+    #: The website's blocking rules as (id, kind, value), so recording can
+    #: compare a request with them without asking again (#221).
+    block_rules: tuple = ()
+
+
+def _as_rules(raw) -> tuple:
+    # Imported here: block_rules imports the goal and country helpers, which
+    # this module, read by nearly everything, has no reason to load.
+    from app.services.block_rules import as_rules
+
+    return as_rules(raw)
 
 
 def _scope_tracking_context(db: Session, website_id: int) -> None:
@@ -75,7 +86,7 @@ def resolve_tracking_code(db: Session, tracking_code: str) -> Optional[TrackedWe
     row = db.execute(
         text(
             "SELECT id, domain, is_verified, is_active, owner_email,"
-            "       exclude_datacenter "
+            "       exclude_datacenter, block_rules "
             "FROM argus_resolve_tracking_code(:code)"
         ),
         {"code": tracking_code},
@@ -93,6 +104,7 @@ def resolve_tracking_code(db: Session, tracking_code: str) -> Optional[TrackedWe
         is_active=row.is_active,
         owner_email=row.owner_email,
         exclude_datacenter=row.exclude_datacenter,
+        block_rules=_as_rules(row.block_rules),
     )
 
 

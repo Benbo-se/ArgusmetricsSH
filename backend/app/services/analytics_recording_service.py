@@ -23,10 +23,16 @@ from app.models.funnel import Funnel
 from app.utils.security import generate_visitor_hash
 from app.services.website_lookup import resolve_tracking_code
 from app.services.usage_service import LIMIT_MESSAGE, may_record
-from app.services import visitor_dimensions
+from app.services import block_rules, visitor_dimensions
 from app.services.goals_service import record_page_goals
 
 logger = logging.getLogger(__name__)
+
+#: What a client is told when one of the website's own rules turned the
+#: request away. Said openly, unlike a hosting address: the rule is the
+#: owner's, and "why is my own visit not counted" should have an answer in
+#: the browser's network tab.
+BLOCKED_MESSAGE = "Tracking skipped (Blocked)"
 
 SENSITIVE_PARAMS = frozenset({
     'token', 'key', 'secret', 'password', 'pwd', 'passwd',
@@ -365,6 +371,7 @@ class AnalyticsRecordingService:
         path = sanitize_path(path)
         logger.info(f"Recording pageview: tracking_code={tracking_code}, path={path}")
         self.last_pageview_kept_out = False
+        self.last_pageview_blocked = None
 
         try:
             # Resolved through a SECURITY DEFINER function, so the tracking
@@ -391,6 +398,26 @@ class AnalyticsRecordingService:
                     f"Blocking tracking until owner verifies DNS record."
                 )
                 return False, "Domain not verified. Please verify domain ownership via DNS before tracking."
+
+            # The website's own rules (#221). Before anything is derived from
+            # the request: a blocked pageview is not stored, not counted
+            # against the limit and starts no visit.
+            rule = block_rules.matching_rule(
+                website.block_rules,
+                ip=ip_address,
+                country=(
+                    (lambda: self._get_country_from_ip(ip_address))
+                    if ip_address else None
+                ),
+                path=path,
+                referrer=referrer,
+                hostname=hostname,
+            )
+            if rule is not None:
+                block_rules.note_hit(self.db, rule, website.id)
+                self.db.commit()
+                self.last_pageview_blocked = block_rules.describe(rule)
+                return True, BLOCKED_MESSAGE
 
             visitor_hash = self._generate_visitor_hash(ip_address, user_agent, website.domain)
             device_type = self._detect_device_type(screen_width, user_agent)

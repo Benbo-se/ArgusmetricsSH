@@ -1819,6 +1819,174 @@ document.addEventListener('alpine:init', () => {
         },
     }))
 
+    /** The website's blocking rules (#221): a list, and a form to add one. */
+    const BLOCK_KINDS = {
+        ip: {
+            label: 'IP address',
+            field: 'Address or range',
+            placeholder: '203.0.113.7 or 203.0.113.0/24',
+            help: 'One address, or a range in CIDR form. For your own visits: the address your office or home connection has.',
+        },
+        country: {
+            label: 'Country',
+            field: 'Two-letter country code',
+            placeholder: 'SE',
+            help: 'The two-letter code, like SE, US or DE. Every visit from that country is left out.',
+        },
+        path: {
+            label: 'Page',
+            field: 'Page',
+            placeholder: '/admin/*',
+            help: 'A path, where * stands for anything: /admin/* is every page under /admin. Compared without the query string.',
+        },
+        referrer: {
+            label: 'Referrer',
+            field: 'Referring site',
+            placeholder: 'spam.example',
+            help: 'A site that sends you traffic you do not want counted. Its subdomains are left out too.',
+        },
+        hostname: {
+            label: 'Hostname',
+            field: 'Hostname',
+            placeholder: 'staging.example.com',
+            help: 'A host your tracker also runs on, like a staging or preview site. Exactly this host, not its subdomains.',
+        },
+    }
+
+    Alpine.data('blockRules', () => ({
+        websiteId: '',
+        ownAddress: '',
+        rules: [],
+        loaded: false,
+        kind: 'ip',
+        value: '',
+        saving: false,
+        errorMessage: '',
+
+        get chosenKind() { return modelFor(this, 'kind') },
+        get chosenValue() { return modelFor(this, 'value') },
+
+        get hasRules() { return this.rules.length > 0 },
+        get hasNoRules() { return this.loaded && this.rules.length === 0 },
+        get hasError() { return !!this.errorMessage },
+        get isSaving() { return this.saving },
+        get isNotSaving() { return !this.saving },
+        get saveClass() {
+            return this.saving
+                ? 'bg-gray-400 cursor-not-allowed'
+                : 'bg-blue-600 hover:bg-blue-700'
+        },
+        get valueLabel() { return BLOCK_KINDS[this.kind].field },
+        get valuePlaceholder() { return BLOCK_KINDS[this.kind].placeholder },
+        get kindHelp() { return BLOCK_KINDS[this.kind].help },
+        get canUseOwnAddress() {
+            return this.kind === 'ip' && !!this.ownAddress
+                && !this.rules.some((rule) => rule.kind === 'ip' && rule.value === this.ownAddress)
+        },
+
+        init() {
+            this.websiteId = this.$el.dataset.websiteId
+            this.ownAddress = this.$el.dataset.ownAddress || ''
+            this.load()
+        },
+
+        useOwnAddress() { this.value = this.ownAddress },
+
+        async load() {
+            try {
+                const response = await fetch(
+                    `/api/v1/block-rules?website_id=${this.websiteId}`,
+                    { credentials: 'same-origin' },
+                )
+                if (response.ok) this.rules = await response.json()
+            } catch (error) {
+                console.error('Error loading blocking rules:', error)
+            } finally {
+                this.loaded = true
+            }
+        },
+
+        async create() {
+            if (this.saving || !this.value.trim()) return
+            this.saving = true
+            this.errorMessage = ''
+            try {
+                const response = await fetch(
+                    `/api/v1/block-rules?website_id=${this.websiteId}`,
+                    {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ kind: this.kind, value: this.value.trim() }),
+                    },
+                )
+                const data = await response.json()
+                if (!response.ok) {
+                    // A refused value comes back as a validation error whose
+                    // message is a sentence written for this form.
+                    const first = data.details && data.details[0] && data.details[0].msg
+                    this.errorMessage = first
+                        ? first.replace(/^Value error, /, '')
+                        : (data.message || data.detail || 'Could not add the rule')
+                    return
+                }
+                this.value = ''
+                await this.load()
+            } catch (error) {
+                console.error('Error adding a blocking rule:', error)
+                this.errorMessage = 'Network error. Please try again.'
+            } finally {
+                this.saving = false
+            }
+        },
+
+        async removeRule(id) {
+            this.errorMessage = ''
+            try {
+                const response = await fetch(
+                    `/api/v1/block-rules/${id}?website_id=${this.websiteId}`,
+                    { method: 'DELETE', credentials: 'same-origin' },
+                )
+                if (!response.ok) {
+                    const data = await response.json()
+                    this.errorMessage =
+                        data.message || data.detail || 'Could not delete the rule'
+                    return
+                }
+                await this.load()
+            } catch (error) {
+                console.error('Error deleting a blocking rule:', error)
+                this.errorMessage = 'Network error. Please try again.'
+            }
+        },
+    }))
+
+    /** One rule in the list. Prefixed getters for the reason teamMemberRow's are. */
+    Alpine.data('blockRuleRow', () => ({
+        asking: false,
+
+        get kindLabel() { return (BLOCK_KINDS[this.rule.kind] || {}).label || this.rule.kind },
+        get rowValue() { return this.rule.label || this.rule.value },
+        // Whether the rule has ever done anything, which is the only way to
+        // know it was typed right.
+        get rowActivity() {
+            const since = 'Since ' + new Date(this.rule.created_at).toLocaleDateString()
+            if (!this.rule.hits) return since + ' · nothing turned away yet'
+            return since + ' · ' + this.rule.hits.toLocaleString('en-US')
+                + (this.rule.hits === 1 ? ' request' : ' requests') + ' turned away, last '
+                + new Date(this.rule.last_hit_at).toLocaleDateString()
+        },
+        get isAsking() { return this.asking },
+        get isNotAsking() { return !this.asking },
+
+        ask() { this.asking = true },
+        keep() { this.asking = false },
+        confirmDelete() {
+            this.asking = false
+            this.removeRule(this.rule.id)
+        },
+    }))
+
     Alpine.data('trafficAlerts', () => ({
         alertsOn: false,
         spikeThreshold: 2.0,

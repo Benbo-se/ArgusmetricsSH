@@ -749,3 +749,139 @@ class TestAnnotations:
         assert conn.execute(
             text("DELETE FROM annotations WHERE id = :i"), {"i": note_id}
         ).rowcount == 0
+
+
+class TestBlockRules:
+    """Blocking rules (#221): the team reads, owner and admin write.
+
+    The tracking context has no policy on the table. It gets a website's
+    rules from argus_resolve_tracking_code and moves a rule's counter through
+    argus_note_block_hit, and can do nothing else to them.
+    """
+
+    def _make_rule(self, conn, website_id, value="SE"):
+        return conn.execute(
+            text(
+                "INSERT INTO block_rules (website_id, kind, value) "
+                "VALUES (:w, 'country', :v) RETURNING id"
+            ),
+            {"w": website_id, "v": value},
+        ).scalar()
+
+    def _values(self, conn):
+        return {r[0] for r in conn.execute(text("SELECT value FROM block_rules"))}
+
+    def _refused(self, conn, statement, params):
+        savepoint = conn.begin_nested()
+        with pytest.raises(ProgrammingError) as caught:
+            conn.execute(text(statement), params)
+        savepoint.rollback()
+        assert "row-level security" in str(caught.value), (
+            "the write failed for some reason other than the policy"
+        )
+
+    def test_the_table_is_policied_and_not_owned_by_this_role(self, engine):
+        with engine.connect() as conn:
+            owner, enabled = conn.execute(
+                text(
+                    "SELECT t.tableowner, c.relrowsecurity FROM pg_tables t "
+                    "JOIN pg_class c ON c.relname = t.tablename "
+                    "WHERE t.tablename = 'block_rules'"
+                )
+            ).one()
+            role = conn.execute(text("SELECT current_user")).scalar()
+        assert enabled, "row-level security is not enabled on block_rules"
+        assert owner != role, f"{role} owns block_rules; policies do not apply to it"
+
+    def test_rules_do_not_cross_tenants(self, tenants):
+        conn, made = tenants
+        _context(conn, "job")
+        self._make_rule(conn, made["alice"]["website_id"], "SE")
+        self._make_rule(conn, made["bob"]["website_id"], "NO")
+
+        _context(conn, "user", user_email=made["bob"]["email"])
+        assert self._values(conn) == {"NO"}, "Bob reads something other than his own rules"
+
+        _context(conn, "user", user_email=made["alice"]["email"])
+        assert self._values(conn) == {"SE"}, "Alice reads something other than her own rules"
+
+    def test_a_tenant_cannot_write_on_another_tenants_website(self, tenants):
+        conn, made = tenants
+        _context(conn, "job")
+        rule_id = self._make_rule(conn, made["alice"]["website_id"])
+
+        _context(conn, "user", user_email=made["bob"]["email"])
+        self._refused(
+            conn,
+            "INSERT INTO block_rules (website_id, kind, value) VALUES (:w, 'country', 'DK')",
+            {"w": made["alice"]["website_id"]},
+        )
+        assert conn.execute(
+            text("DELETE FROM block_rules WHERE id = :i"), {"i": rule_id}
+        ).rowcount == 0, "Bob deleted Alice's rule"
+
+    def test_a_viewer_reads_and_cannot_write(self, tenants):
+        conn, made = tenants
+        _context(conn, "job")
+        rule_id = self._make_rule(conn, made["alice"]["website_id"])
+        _add_member(conn, made["alice"]["website_id"], made["bob"]["email"], "active")
+
+        _context(conn, "user", user_email=made["bob"]["email"])
+        assert "SE" in self._values(conn), "a viewer cannot read the website's rules"
+        self._refused(
+            conn,
+            "INSERT INTO block_rules (website_id, kind, value) VALUES (:w, 'country', 'DK')",
+            {"w": made["alice"]["website_id"]},
+        )
+        assert conn.execute(
+            text("DELETE FROM block_rules WHERE id = :i"), {"i": rule_id}
+        ).rowcount == 0, "a viewer deleted a rule"
+
+    def test_nobody_changes_a_rule_in_place(self, tenants):
+        """There is no UPDATE policy for a user: a rule is deleted and made
+        again, so its count never describes a value it did not have."""
+        conn, made = tenants
+        _context(conn, "user", user_email=made["alice"]["email"])
+        rule_id = self._make_rule(conn, made["alice"]["website_id"])
+        assert conn.execute(
+            text("UPDATE block_rules SET value = 'NO', hits = 99 WHERE id = :i"),
+            {"i": rule_id},
+        ).rowcount == 0
+
+    def test_the_tracking_context_reads_no_rule_and_gets_its_own_from_the_resolver(self, tenants):
+        conn, made = tenants
+        _context(conn, "job")
+        mine = self._make_rule(conn, made["alice"]["website_id"], "SE")
+        self._make_rule(conn, made["bob"]["website_id"], "NO")
+        code = conn.execute(
+            text("SELECT tracking_code FROM websites WHERE id = :w"),
+            {"w": made["alice"]["website_id"]},
+        ).scalar()
+
+        _context(conn, "tracking", website_id=made["alice"]["website_id"])
+        assert self._values(conn) == set(), "the tracking context reads the table"
+        rules = conn.execute(
+            text("SELECT block_rules FROM argus_resolve_tracking_code(:c)"), {"c": code}
+        ).scalar()
+        assert rules == [[mine, "country", "SE"]]
+
+    def test_a_hit_is_counted_only_on_the_rules_own_website(self, tenants):
+        conn, made = tenants
+        _context(conn, "job")
+        rule_id = self._make_rule(conn, made["alice"]["website_id"])
+
+        _context(conn, "tracking", website_id=made["bob"]["website_id"])
+        conn.execute(
+            text("SELECT argus_note_block_hit(:r, :w)"),
+            {"r": rule_id, "w": made["bob"]["website_id"]},
+        )
+        _context(conn, "tracking", website_id=made["alice"]["website_id"])
+        conn.execute(
+            text("SELECT argus_note_block_hit(:r, :w)"),
+            {"r": rule_id, "w": made["alice"]["website_id"]},
+        )
+
+        _context(conn, "job")
+        assert conn.execute(
+            text("SELECT hits FROM block_rules WHERE id = :i"), {"i": rule_id}
+        ).scalar() == 1

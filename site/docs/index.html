@@ -24,7 +24,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/img/icon-180.png">
     <link rel="manifest" href="/static/manifest.json">
-    <link rel="stylesheet" href="/static/css/tailwind.min.css?v=41d404a4">
+    <link rel="stylesheet" href="/static/css/tailwind.min.css?v=f34e4321">
     <link rel="stylesheet" href="/static/css/site.css?v=38a0f0ff">
     <link rel="stylesheet" href="/static/css/fontawesome.min.css?v=1edb1725">
     <link rel="stylesheet" href="/static/css/argus.css?v=240d25fd">
@@ -125,6 +125,9 @@
                         </a>
                         <a href="#hosting-traffic" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
                             Crawlers & Hosting Traffic
+                        </a>
+                        <a href="#blocking" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
+                            Blocking Traffic
                         </a>
                         <a href="#404-tracking" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
                             404 Error Tracking
@@ -1137,6 +1140,67 @@ export default function Document() {
                         <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">If You Host It Yourself</h3>
                         <p class="text-gray-700 mb-4">
                             The address ranges come from the public-domain file at <code>iptoasn.com</code>, which your server fetches once a week. No visitor address is sent anywhere: the file is downloaded and the lookup happens on your machine. Load it the first time with <code>./argus networks refresh</code>; until then nothing is labelled. Set <code>DATACENTER_FILTER=false</code> to turn both the download and the labelling off.
+                        </p>
+                    </section>
+
+                    <!-- Blocking rules -->
+                    <section id="blocking" class="mb-12">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Blocking Traffic</h2>
+                        <p class="text-gray-700 mb-4">
+                            Some traffic is real and still not what you want to count: your own office, a developer's connection, a site that sends junk referrals, a country you do not sell to, the staging copy of your site. An owner or admin lists it under the website's Settings, in the section Blocked Traffic. Each rule belongs to one website.
+                        </p>
+                        <div class="overflow-x-auto mb-4">
+                            <table class="min-w-full text-sm text-left text-gray-700">
+                                <thead>
+                                    <tr class="border-b border-gray-200">
+                                        <th class="py-2 pr-4 font-semibold text-gray-900">Rule</th>
+                                        <th class="py-2 pr-4 font-semibold text-gray-900">You write</th>
+                                        <th class="py-2 font-semibold text-gray-900">What it leaves out</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="border-b border-gray-100">
+                                        <td class="py-2 pr-4">IP address</td>
+                                        <td class="py-2 pr-4"><code>203.0.113.7</code> or <code>203.0.113.0/24</code></td>
+                                        <td class="py-2">Everything from that address or range, IPv4 or IPv6. The widest range is a /8, or a /16 for IPv6.</td>
+                                    </tr>
+                                    <tr class="border-b border-gray-100">
+                                        <td class="py-2 pr-4">Country</td>
+                                        <td class="py-2 pr-4"><code>SE</code></td>
+                                        <td class="py-2">Everything from that country, by its two-letter code.</td>
+                                    </tr>
+                                    <tr class="border-b border-gray-100">
+                                        <td class="py-2 pr-4">Page</td>
+                                        <td class="py-2 pr-4"><code>/admin/*</code></td>
+                                        <td class="py-2">Pageviews of that path. <code>*</code> stands for anything, and the query string is not compared.</td>
+                                    </tr>
+                                    <tr class="border-b border-gray-100">
+                                        <td class="py-2 pr-4">Referrer</td>
+                                        <td class="py-2 pr-4"><code>spam.example</code></td>
+                                        <td class="py-2">Pageviews that arrive from that site or one of its subdomains.</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2 pr-4">Hostname</td>
+                                        <td class="py-2 pr-4"><code>staging.example.com</code></td>
+                                        <td class="py-2">Everything recorded on exactly that host, where your tracker also runs.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li>A request that matches a rule is not stored at all, and counts against nothing: no pageview, no visit, no goal, no monthly limit.</li>
+                            <li>Rules on address, country and hostname also leave out custom events, goals and ecommerce events. A page or a referrer is something only a pageview has, so those two rules act on pageviews.</li>
+                            <li>Each rule shows how many requests it has turned away and when the last one was. A rule that stays at nothing after you have visited the site yourself is a rule that does not match.</li>
+                            <li>The section shows the address you are at, with a button to use it, so leaving out your own visits takes one click.</li>
+                        </ul>
+                        <p class="text-gray-700 mb-4">
+                            A rule acts on what arrives after it is made. What was counted before it stays in the reports, and deleting a rule does not bring back what it turned away, since that was never stored. This is the difference from <a href="#hosting-traffic" class="text-blue-600 hover:underline">hosting traffic</a>, which is stored with a label and can be counted again.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            The address in a rule is one you typed. Visitors' addresses are still never stored: a request's address is compared with your rules in memory and dropped.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            To see a rule work, open the debug console and load your site: the line says <code>skipped</code> and names the rule. The response to the tracker says <code>Tracking skipped (Blocked)</code>, which is also visible in the browser's network tab.
                         </p>
                     </section>
 

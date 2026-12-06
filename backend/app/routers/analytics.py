@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status, Request, Header, Cookie
 
 from app.services.usage_service import LIMIT_MESSAGE
+from app.services.analytics_recording_service import BLOCKED_MESSAGE
 from app.services import visitor_dimensions
 from app.services.filters import FilterSet, counted
 from app.utils.date_helpers import as_utc, parse_api_window, site_timezone
@@ -164,6 +165,47 @@ def hosting_reason(db: Session, tracking_code: str, client_ip: str) -> Optional[
         # event is about to be written in.
         db.rollback()
         logger.warning(f"Hosting-network check failed, recording anyway: {e}")
+    return None
+
+
+def blocked_reason(
+    db: Session, tracking_code: str, client_ip: str, hostname: Optional[str] = None
+) -> Optional[str]:
+    """Which of the website's own rules leaves this request out, or None (#221).
+
+    For what is recorded without a pageview: an event, a goal, a purchase.
+    Those carry an address and a hostname and no page or referrer, so the
+    rules on address, country and hostname are the ones that can apply. A
+    pageview is checked where it is recorded, with everything it carries.
+
+    Counts the request against the rule. Fails open, as hosting_reason does
+    and for the same reason.
+    """
+    from app.services import block_rules
+    from app.services.analytics_recording_service import AnalyticsRecordingService
+    from app.services.website_lookup import resolve_tracking_code
+
+    try:
+        website = resolve_tracking_code(db, tracking_code)
+        if not website or not website.block_rules:
+            return None
+        rule = block_rules.matching_rule(
+            website.block_rules,
+            ip=client_ip,
+            country=(
+                (lambda: AnalyticsRecordingService(db)._get_country_from_ip(client_ip))
+                if client_ip else None
+            ),
+            hostname=hostname,
+        )
+        if rule is None:
+            return None
+        block_rules.note_hit(db, rule, website.id)
+        db.commit()
+        return block_rules.describe(rule)
+    except Exception as e:  # noqa: BLE001
+        db.rollback()
+        logger.warning(f"Block-rule check failed, recording anyway: {e}")
     return None
 
 
@@ -557,6 +599,12 @@ async def track_pageview(
     # pageview gets, so a crawler cannot find out which addresses are counted.
     labelled = success and analytics_service.last_pageview_kept_out
 
+    # Turned away by one of the website's own rules: nothing was stored.
+    blocked = analytics_service.last_pageview_blocked if success else None
+    if blocked:
+        await tell("skipped", blocked)
+        return PageviewTrackResponse(success=True, message=message)
+
     await tell(
         "recorded" if success else "refused",
         (f"{HOSTING_DETAIL}: stored, not counted" if labelled else None)
@@ -865,6 +913,18 @@ async def track_event(
         )
         return GoalConversionResponse(success=True, message="Tracking skipped (Bot)")
 
+    blocked = blocked_reason(
+        analytics_service.db, event_request.tracking_code, client_ip,
+        visitor_dimensions.hostname_from_origin(request.headers.get("origin")),
+    )
+    if blocked:
+        await _tell_debug_console(
+            analytics_service.db, event_request.tracking_code, "event", None,
+            client_ip, user_agent, "skipped", blocked,
+            {"event_name": event_request.event_name},
+        )
+        return GoalConversionResponse(success=True, message=BLOCKED_MESSAGE)
+
     properties = getattr(event_request, 'properties', None)
     recorded = []
 
@@ -963,6 +1023,14 @@ async def track_ecommerce(
     if hosting:
         await tell("skipped", hosting)
         return EcommerceEventResponse(success=True, message="Tracking skipped (Bot)")
+
+    blocked = blocked_reason(
+        db, event_data.tracking_code, client_ip,
+        visitor_dimensions.hostname_from_origin(request.headers.get("origin")),
+    )
+    if blocked:
+        await tell("skipped", blocked)
+        return EcommerceEventResponse(success=True, message=BLOCKED_MESSAGE)
 
     ecommerce_service = EcommerceService(db)
     success, message, event_id = ecommerce_service.record_ecommerce_event(
