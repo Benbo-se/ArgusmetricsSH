@@ -44,7 +44,9 @@ true
 EOF
 cat > "$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
-if [ -n "${BROKEN:-}" ] && [ "$(cat "$T/running")" = "$BROKEN" ]; then echo '{"status":"unhealthy"}'; else echo '{"status":"healthy"}'; fi
+if [ -n "${BROKEN:-}" ] && [ "$(cat "$T/running")" = "$BROKEN" ]; then echo '{"status":"unhealthy","database":"disconnected","stalled_jobs":[]}'
+elif [ -n "${STALLED_JOB:-}" ]; then echo '{"status":"degraded","database":"connected","jobs":{},"stalled_jobs":["traffic_alerts"]}'
+else echo '{"status":"healthy","database":"connected","stalled_jobs":[]}'; fi
 EOF
 printf '#!/usr/bin/env bash\ntrue\n' > "$T/bin/sleep"
 printf '#!/usr/bin/env bash\nexit 1\n' > "$T/bin/sudo"
@@ -106,6 +108,15 @@ setup; deploy DEPLOY_TAG="$C" DEPLOY_KIND=auto BROKEN="$C"
 expect "fails" '[ $STATUS -ne 0 ]'
 expect "rolls back to B, configured from B, recorded as B" '[ "$(cat $T/running)" = "$B" ] && [ "$(at)" = "$B" ] && [ "$(env_tag)" = "$B" ]'
 expect "images and configuration match at every up, the rollback's too" consistent
+
+echo "Deploy while a background job is overdue (#189)"
+setup; deploy DEPLOY_TAG="$C" DEPLOY_KIND=auto STALLED_JOB=1
+expect "succeeds, runs C, recorded as C" '[ $STATUS -eq 0 ] && [ "$(cat $T/running)" = "$C" ] && [ "$(at)" = "$C" ] && [ "$(env_tag)" = "$C" ]'
+expect "says which job is overdue" 'grep -q "::warning::.*degraded.*traffic_alerts" $T/out'
+
+echo "Deploy that fails its health check while a job is overdue too"
+setup; deploy DEPLOY_TAG="$C" DEPLOY_KIND=auto BROKEN="$C" STALLED_JOB=1
+expect "still fails and rolls back to B" '[ $STATUS -ne 0 ] && [ "$(cat $T/running)" = "$B" ] && [ "$(at)" = "$B" ]'
 
 echo "Deploy whose images cannot be pulled"
 setup; deploy DEPLOY_TAG="$C" DEPLOY_KIND=auto FAIL_PULL=1
