@@ -17,7 +17,7 @@ from typing import Optional
 from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, Request, HTTPException, status, Form
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
@@ -1334,6 +1334,136 @@ async def website_campaigns(
         "filters": filters,
         "filter_query": filter_query,
         "filter_links": {item[0]: without(item[0]) for item in items},
+        **_range_context(window),
+    })
+
+
+@router.get("/dashboard/website/{website_id}/report/{dimension}")
+async def website_report(
+    request: Request,
+    website_id: int,
+    dimension: str,
+    range: Optional[str] = "30d",
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    q: Optional[str] = None,
+    sort: Optional[str] = "visitors",
+    page: int = 1,
+    format: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+    analytics_service: AnalyticsService = Depends(get_analytics_service),
+    website_service: WebsiteService = Depends(get_website_service)
+):
+    """Every row of one report: all pages, all referrers, all of a tag (#207).
+
+    The period and the filters come from the address, as on the goals and
+    campaigns pages, so "See all" from the analytics page lists the same
+    visitors the short list was showing. `format=csv` answers with the rows
+    as a file, the search and the sort applied.
+    """
+    import csv
+    import io
+    from urllib.parse import quote, urlencode
+    from app.services.report_detail import (
+        EXPORT_ROWS, REPORTS, SORTS, report_detail,
+    )
+
+    filters = FilterSet.from_query(request.query_params)
+    logger.info(
+        f"Website report request: website_id={website_id}, dimension={dimension}, "
+        f"user={mask_email(current_user.email)}, filters={filters}"
+    )
+
+    website = website_service.get_website_by_id(website_id, current_user.email)
+    report = REPORTS.get(dimension)
+    if not website or report is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Website not found or access denied" if not website else "No such report"
+        )
+
+    if range not in RANGE_LABELS and range != "custom":
+        range = "30d"
+    window = resolve_range(range, site_timezone(website), start_date, end_date)
+    if sort not in SORTS:
+        sort = "visitors"
+    search = (q or "").strip()[:200]
+    as_file = format == "csv"
+
+    detail = report_detail(
+        analytics_service.db, website_id, report, window.start, window.end,
+        filters=filters, search=search, sort=sort,
+        page=1 if as_file else page,
+        **({"per_page": EXPORT_ROWS} if as_file else {}),
+    )
+
+    if as_file:
+        out = io.StringIO()
+        sheet = csv.writer(out)
+        sheet.writerow([report.label, "Visitors", "Engaged visitors", "Pageviews", "Share of pageviews (%)"])
+        for row in detail["rows"]:
+            # A value a spreadsheet would run as a formula is written as the
+            # text it is.
+            value = str(row["value"])
+            if value[:1] in ("=", "+", "-", "@"):
+                value = "'" + value
+            sheet.writerow([value, row["visitors"], row["engaged"], row["views"], row["share"]])
+        filename = f"{report.name}-{local_date(window.start, window.tz).isoformat()}.csv"
+        return Response(
+            content=out.getvalue(),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+
+    range_query = urlencode(window.params)
+    items = filters.query_items()
+    filter_query = filters.query_string()
+    carried = f"&{filter_query}" if filter_query else ""
+
+    def without(key: str) -> str:
+        rest = urlencode([item for item in items if item[0] != key], safe="/", quote_via=quote)
+        return f"?{range_query}" + (f"&{rest}" if rest else "")
+
+    def here(**changes) -> str:
+        """This report again, with something about the listing changed."""
+        listing = {"q": search, "sort": sort, "page": detail["page"], **changes}
+        if listing["sort"] == "visitors":
+            listing.pop("sort")
+        if not listing["q"]:
+            listing.pop("q")
+        if listing.get("page", 1) <= 1:
+            listing.pop("page", None)
+        extra = urlencode(listing, quote_via=quote)
+        return f"?{range_query}{carried}" + (f"&{extra}" if extra else "")
+
+    # A row opens the analytics page narrowed to it, unless that dimension is
+    # already what the page is filtered on: then the filter is the row.
+    already = report.name in filters.dimensions()
+    for row in detail["rows"]:
+        row["href"] = None if already else (
+            f"/dashboard/website/{website_id}?{range_query}{carried}&"
+            + urlencode([(report.name, row["value"])], safe="/", quote_via=quote)
+        )
+
+    return templates.TemplateResponse(request, "dashboard/report.html", {
+        "current_user": current_user,
+        "website": website,
+        "report": report,
+        "reports": list(REPORTS.values()),
+        "detail": detail,
+        "search": search,
+        "sort": sort,
+        "filters": filters,
+        "filter_query": filter_query,
+        "filter_links": {item[0]: without(item[0]) for item in items},
+        "sort_links": {name: here(sort=name, page=1) for name in SORTS},
+        "prev_link": here(page=detail["page"] - 1) if detail["page"] > 1 else None,
+        "next_link": here(page=detail["page"] + 1) if detail["page"] < detail["pages"] else None,
+        "first_link": here(page=1),
+        "clear_link": here(q="", page=1),
+        "csv_link": here(page=1) + "&format=csv",
+        "top_views": max((row["views"] for row in detail["rows"]), default=0),
+        "top_visitors": max((row["visitors"] for row in detail["rows"]), default=0),
         **_range_context(window),
     })
 

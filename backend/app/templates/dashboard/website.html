@@ -501,6 +501,11 @@
     {# The six visitor dimensions (#204) differ only in name. Pageviews
        recorded before these were collected have no value and are listed as
        Unknown rather than left out. #}
+    {# The way from a list of ten to the report in full (#207), over the same
+       period and filters. #}
+    {% macro see_all(name, what) %}
+    <a class="rank-more" data-see-all="{{ name }}" href="/dashboard/website/{{ website.id }}/report/{{ name }}?{{ range_query }}{% if filter_query %}&{{ filter_query }}{% endif %}">All {{ what }}</a>
+    {% endmacro %}
     {% macro dimension_panel(card, name, heading, selected=false) %}
     {% set rows = stats.dimensions[name] if stats.dimensions else [] %}
     <div role="tabpanel" x-show="isTabActive" data-card="{{ card }}" data-tab="{{ name }}"
@@ -514,6 +519,7 @@
             {% endcall %}
             {% endfor %}
         </div>
+        {% if name in ('os', 'language', 'hostname') %}{{ see_all(name, heading | lower ~ 's') }}{% endif %}
         {% else %}
         <p class="rank-empty">No data yet</p>
         {% endif %}
@@ -535,6 +541,7 @@
                 <div role="tabpanel" x-show="isTabActive" data-card="sources" data-tab="referrer">
                     {% if stats.top_referrers and stats.top_referrers|length > 0 %}
                     {{ referrer_list(stats.top_referrers, stats.total_pageviews) }}
+                    {{ see_all('referrer', 'referrers') }}
                     {% else %}
                     <p class="rank-empty">No referrer data yet</p>
                     {% endif %}
@@ -601,6 +608,7 @@
                             </div>
                         </template>
                     </div>
+                    {{ see_all('page', 'pages') }}
                     {% else %}
                     <p class="rank-empty">No page data yet</p>
                     {% endif %}
@@ -639,6 +647,7 @@
                 <div role="tabpanel" x-show="isTabActive" data-card="locations" data-tab="country">
                     {% if stats.top_countries and stats.top_countries|length > 0 %}
                     {{ country_list(stats.top_countries, stats.total_pageviews) }}
+                    {{ see_all('country', 'countries') }}
                     {% else %}
                     {% if geoip_available() %}
                     <p class="rank-empty">No country data yet</p>
@@ -689,6 +698,7 @@
                 <div role="tabpanel" x-show="isTabActive" data-card="devices" data-tab="browser" x-cloak>
                     {% if stats.top_browsers and stats.top_browsers|length > 0 %}
                     {{ browser_list(stats.top_browsers, stats.total_pageviews) }}
+                    {{ see_all('browser', 'browsers') }}
                     {% else %}
                     <p class="rank-empty">No browser data yet</p>
                     {% endif %}
