@@ -79,4 +79,4 @@ pytest==9.0.3
 httpx==0.29.0
 
 # Production Server
-gunicorn==27.0.0
+gunicorn==27.0.1
