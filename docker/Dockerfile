@@ -1,5 +1,5 @@
-# Use Python 3.11 slim image for smaller size
-FROM python:3.14-slim
+# Python slim image, for size. The version is the FROM line below.
+FROM python:3.15-slim
 
 # Set environment variables
 ENV PYTHONUNBUFFERED=1 \
