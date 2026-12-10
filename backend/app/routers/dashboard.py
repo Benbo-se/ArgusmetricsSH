@@ -30,6 +30,7 @@ from app.services import visitor_dimensions
 from app.services.filters import DIMENSIONS, OPERATORS, FilterSet
 from app.services.country_names import country_name
 from app.services.site_activity import goal_activity, recent_activity
+from app.services.goals_service import goal_names
 from app.services.annotations_service import annotations_in_window
 from app.models.annotation import MAX_NOTE_LENGTH
 from app.models.user import User
@@ -89,7 +90,7 @@ def _country_lookup_available() -> bool:
 templates.env.globals["geoip_available"] = _country_lookup_available
 
 
-def _filter_context(filters: FilterSet) -> dict:
+def _filter_context(filters: FilterSet, names: Optional[dict] = None) -> dict:
     """What the analytics page needs to show its filters and to offer new ones.
 
     The filters themselves are read from the request with
@@ -100,6 +101,8 @@ def _filter_context(filters: FilterSet) -> dict:
     suffixes = {operator: suffix for operator, (suffix, _) in OPERATORS.items()}
     return {
         "filters": filters,
+        # The goals filtered on, by id, for their chips (goal_names).
+        "goal_names": names or {},
         # Which dimensions are filtered, for the tab that holds their list.
         "active_filters": filters.dimensions(),
         # Ready for a URL: the ten-second refresh and the export ask for the
@@ -913,7 +916,7 @@ async def website_dashboard(
         "can_annotate": can_annotate,
         "annotation_max_length": MAX_NOTE_LENGTH,
         **_range_context(window, mode),
-        **_filter_context(filters),
+        **_filter_context(filters, goal_names(analytics_service.db, website_id, filters)),
     })
 
 
@@ -1258,6 +1261,7 @@ async def website_goals(
         "filters": filters,
         "filter_query": filters.query_string(),
         "filter_links": {item[0]: without(item[0]) for item in items},
+        "goal_names": goal_names(analytics_service.db, website_id, filters),
         "counts_live": counts_live,
         **_range_context(window),
     })
@@ -1270,7 +1274,7 @@ async def website_campaigns(
     range: Optional[str] = "30d",
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
-    goal: Optional[int] = None,
+    conversions: Optional[int] = None,
     currency: Optional[str] = None,
     current_user: User = Depends(get_current_user),
     analytics_service: AnalyticsService = Depends(get_analytics_service),
@@ -1307,7 +1311,7 @@ async def website_campaigns(
     goals = analytics_service.get_goals_list(website_id)
     # A goal that is not this website's is no goal at all, rather than a
     # column of zeroes under somebody else's goal id.
-    chosen = next((g for g in goals if g.id == goal), None)
+    chosen = next((g for g in goals if g.id == conversions), None)
     resolved_currency = EcommerceService(db).resolve_currency(website_id, currency)
 
     report = campaign_report(
@@ -1350,6 +1354,7 @@ async def website_campaigns(
         "filters": filters,
         "filter_query": filter_query,
         "filter_links": {item[0]: without(item[0]) for item in items},
+        "goal_names": goal_names(analytics_service.db, website_id, filters),
         **_range_context(window),
     })
 
@@ -1472,6 +1477,7 @@ async def website_report(
         "filters": filters,
         "filter_query": filter_query,
         "filter_links": {item[0]: without(item[0]) for item in items},
+        "goal_names": goal_names(analytics_service.db, website_id, filters),
         "sort_links": {name: here(sort=name, page=1) for name in SORTS},
         "prev_link": here(page=detail["page"] - 1) if detail["page"] > 1 else None,
         "next_link": here(page=detail["page"] + 1) if detail["page"] < detail["pages"] else None,

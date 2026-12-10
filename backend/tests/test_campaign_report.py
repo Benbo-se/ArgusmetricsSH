@@ -264,10 +264,10 @@ class TestThePage:
         ).scalar()
         db.commit()
 
-        chosen = owner_client.get(f"/dashboard/website/{w}/campaigns?goal={goal['id']}").text
+        chosen = owner_client.get(f"/dashboard/website/{w}/campaigns?conversions={goal['id']}").text
         assert "Test goal" in chosen.split("data-campaign-total", 1)[1]
         # A goal of another website is ignored, and the page is all goals.
-        other = owner_client.get(f"/dashboard/website/{w}/campaigns?goal={foreign}").text
+        other = owner_client.get(f"/dashboard/website/{w}/campaigns?conversions={foreign}").text
         assert "Foreign goal" not in other and "Conversions" in other
 
     def test_somebody_elses_website_is_not_found(self, owner_client, db):

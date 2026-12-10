@@ -24,7 +24,8 @@
     {# Conversions arriving now are added to the cards only when the cards
        count everybody up to this moment: see counts_live in the route. #}
     {% if counts_live %}<div x-data="liveConversions" data-website-id="{{ website.id }}" hidden></div>{% endif %}
-    <div x-data="goalsPage" data-value-currency="{{ value_currency }}">
+    <div x-data="goalsPage" data-value-currency="{{ value_currency }}"
+         data-page-query="{{ range_query }}{{ ('&' ~ filter_query) if filter_query }}">
 
         <!-- Header -->
         <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -134,7 +135,11 @@
                             <b x-text="rowRevenue"></b> <span x-text="rowOrders"></span>
                         </p>
 
-                        <p class="mt-3 text-xs text-gray-500">Added <span x-text="rowCreatedAt"></span></p>
+                        <p class="goal-foot">
+                            <span>Added <span x-text="rowCreatedAt"></span></span>
+                            <a :href="visitsHref" data-goal-visits
+                               title="The analytics page over this period, showing only the visitors who reached this goal">Their visits &rarr;</a>
+                        </p>
                     </div>
                 </template>
             </div>

@@ -222,14 +222,18 @@
 
 {# The rows and the note under them. The card and its heading stay with
    the page: the owner's has a link to goal management beside it. #}
-{% macro goal_list(goals, total_visitors) %}
+{# On the owner's page a goal's row filters the page to the visitors who
+   reached it (the goal dimension in app/services/filters.py). #}
+{% macro goal_list(goals, total_visitors, clickable=false) %}
 <div class="rank-head">
     <span>Goal</span>
     <span>Conversions <span class="rank-head-pct" title="The share of visitors who converted at least once">Rate</span></span>
 </div>
 <div class="rank-list">
     {% for goal in goals %}
-    <div class="rank-row" data-share="{{ goal.conversions }}">
+    <div class="rank-row{{ ' cursor-pointer' if clickable }}" data-share="{{ goal.conversions }}"
+         {%- if clickable %} @click="applyFilterFromData" data-filter="goal" data-value="{{ goal.goal_id }}" :class="serverRowClass"
+         title="Show only the visitors who reached this goal"{% endif %}>
         <span class="rank-label">
             <span class="rank-text">{{ goal.name }}</span>
             <span class="rank-sub font-mono">{{ goal.path_pattern or goal.event_name }}</span>

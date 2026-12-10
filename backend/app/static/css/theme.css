@@ -1401,6 +1401,19 @@ code, pre, kbd, .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono
 }
 .goal-worth b { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
 .goal-worth:not([style*="display: none"]) + .goal-revenue { margin-top: .3rem; padding-top: 0; border-top: 0; }
+/* The foot of a goal card: when it was added, and the way to the visitors
+   who reached it. */
+.goal-foot {
+    margin-top: .75rem;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .75rem;
+    font-size: .75rem;
+    color: var(--text-muted);
+}
+.goal-foot a { font-weight: 600; color: var(--brand-500); white-space: nowrap; }
+.goal-foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* The value and its currency on one line, the currency narrow. */
 .goal-value-fields { display: grid; grid-template-columns: 1fr 5.5rem; gap: .5rem; }
 
