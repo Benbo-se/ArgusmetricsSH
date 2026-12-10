@@ -29,8 +29,8 @@
     <link rel="manifest" href="/static/manifest.json">
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/webfonts/familjen-grotesk-latin-wght-normal.woff2">
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/webfonts/inter-latin.woff2">
-    <link rel="stylesheet" href="/static/css/anim.css?v=7e90488c">
-    <link rel="stylesheet" href="/static/css/argus.css?v=240d25fd">
+    <link rel="stylesheet" href="/static/css/anim.css?v=49f0aa55">
+    <link rel="stylesheet" href="/static/css/argus.css?v=9e7a650c">
     <script>document.documentElement.classList.remove('no-js');</script>
     
     <script src="/static/tracker.min.js" data-tracking-code="9pyqskf7" defer></script>
@@ -70,7 +70,7 @@
       ]
     }
     </script>
-<link rel="stylesheet" href="/static/css/anim.css?v=7e90488c">
+<link rel="stylesheet" href="/static/css/anim.css?v=49f0aa55">
 </head>
 <body class="argus">
 
@@ -425,7 +425,7 @@
                         <h3>Click a row. The whole page follows.</h3>
                         <p>Swedish visitors on iOS who landed on the subscription page: three clicks, and every number, graph and list is about them.</p>
                         <ul>
-                            <li>Filter by country, page, source, device or system</li>
+                            <li>Filter by country, page, source, campaign, device, goal or engagement</li>
                             <li>Dark mode that follows your system</li>
                             <li>Export what you see as CSV</li>
                             <li>Share it publicly, with or without a password</li>
@@ -438,15 +438,16 @@
                     <div class="tour-text">
                         <span class="eyebrow-m">04</span>
                         <h3>From a click to a conversion.</h3>
-                        <p>Goals are one line of code, and they count the moment it runs. Signups, purchases, downloads: name the event and it is on the dashboard.</p>
+                        <p>A goal is a page reached or an event sent. A thank-you page needs no code at all, a button one line, and both count the moment they happen. Click a goal and the whole dashboard is about the people who reached it.</p>
                         <ul>
-                            <li>Conversion rate per goal</li>
-                            <li>Funnels across several steps</li>
-                            <li>Revenue attached to the event</li>
+                            <li>Conversion rate per goal, and the visitors behind it</li>
+                            <li>A value per goal, for leads and bookings with no order to measure</li>
+                            <li>Goals on an event's properties: <code>plan = pro</code></li>
+                            <li>Funnels across several steps, revenue attached to the event</li>
                         </ul>
                     </div>
-                    <div class="scene"><div class="an-wrap" data-loop="16" data-still="11">
-  <div class="an-canvas" role="img" aria-label="Animation: a visitor clicks Place order. One line of code sends an order_placed event, the server answers that it recorded a goal conversion, and the Order placed goal counts up from 41 to 42 conversions.">
+                    <div class="scene"><div class="an-wrap" data-loop="20" data-still="12">
+  <div class="an-canvas" role="img" aria-label="Animation: a visitor clicks Place order. One line of code sends an order_placed event, the server answers that it recorded a goal conversion, and the Order placed goal counts up from 41 to 42 conversions. A click on the goal filters the dashboard to the 42 visitors who ordered: where they came from and which device they used.">
 
     <div class="an-card ag-shop">
       <div class="an-head"><span class="an-dots"></span><span>shop.example/checkout</span></div>
@@ -457,7 +458,7 @@
         <div class="ag-line tot"><span>Total</span><span>131 kr</span></div>
       </div>
       <span class="an-btn ag-order">Place order</span>
-      <div class="ag-thanks an-fade" data-t="4.2,15.2"><div><div class="chk"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 13l4 4L19 7"/></svg></div><b>Thank you, order placed</b></div></div>
+      <div class="ag-thanks an-fade" data-t="4.2,19.2"><div><div class="chk"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 13l4 4L19 7"/></svg></div><b>Thank you, order placed</b></div></div>
     </div>
 
     <div class="an-card ag-code an-mono">&lt;<span class="k">button</span>
@@ -486,12 +487,23 @@
       </table>
     </div>
 
-    <div class="an-cursor" data-path="0:300,500; 3.2:239,302c; 6:239,302; 7.2:700,330; 15.2:700,330; 15.8:300,500"
-         data-path-m="0:260,620; 3.2:260,193c; 6:260,193; 7.2:400,540; 15.2:400,540; 15.8:260,620"><svg viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#111827" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+    <div class="an-card ag-filt an-pop" data-t="9.2,19.2">
+      <div class="an-head"><span>shop.example &middot; analytics</span><span class="ag-chip">Goal <b>Order placed</b> &times;</span></div>
+      <div class="ag-fstats">
+        <div><small>Visitors</small><b data-count="9.4,.6,0,42">42</b></div>
+        <div><small>Top source</small><b>instagram.com</b></div>
+        <div><small>On a phone</small><b>71%</b></div>
+      </div>
+      <p class="ag-fnote an-hide-m">The graph, the pages, the countries: all of it now about the 42 who ordered.</p>
+    </div>
+
+    <div class="an-cursor" data-path="0:300,500; 3.2:239,302c; 6:239,302; 7.2:700,330; 8.8:560,318c; 19.2:560,318; 19.8:300,500"
+         data-path-m="0:260,620; 3.2:260,193c; 6:260,193; 7.2:400,540; 8.8:200,537c; 19.2:200,537; 19.8:260,620"><svg viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#111827" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
 
     <div class="an-cap" data-t=".4,4.1">One line of code on the button</div>
     <div class="an-cap" data-t="4.3,6.1">Two fields go out with the click</div>
-    <div class="an-cap" data-t="6.2,15.3">And counts toward the goal straight away</div>
+    <div class="an-cap" data-t="6.2,8.7">And counts toward the goal straight away</div>
+    <div class="an-cap" data-t="9,19.3">Click the goal, and see only those who reached it</div>
   </div>
 </div>
 </div>
