@@ -83,6 +83,11 @@ class AnalyticsService:
     def record_goal_conversion(self, *args, **kwargs) -> Tuple[bool, str]:
         return self._goals.record_goal_conversion(*args, **kwargs)
 
+    @property
+    def converted_goal_ids(self) -> List[int]:
+        """The goals the last record_goal_conversion converted."""
+        return self._goals.converted_goal_ids
+
     def get_goal_stats(self, *args, **kwargs) -> Dict:
         return self._goals.get_goal_stats(*args, **kwargs)
 

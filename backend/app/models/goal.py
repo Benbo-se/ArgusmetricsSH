@@ -5,6 +5,7 @@ Goals allow users to track specific events like signups, purchases, downloads, e
 """
 from sqlalchemy import CheckConstraint, Column, Integer, String, DateTime, ForeignKey, Index, Numeric
 from sqlalchemy.sql import func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -31,6 +32,10 @@ class Goal(Base):
     name = Column(String(255), nullable=False)
     event_name = Column(String(255), nullable=True)
     path_pattern = Column(String(500), nullable=True)
+    # For a goal on an event: the properties the event must carry, as an
+    # object of strings ({"plan": "pro"}). NULL converts on any event of
+    # the name. See goals_service.event_matches.
+    event_properties = Column(JSONB, nullable=True)
     # What one conversion is worth to the owner, for a site with no orders to
     # measure it by. Both or neither (goals_value_with_currency).
     value = Column(Numeric(12, 2), nullable=True)

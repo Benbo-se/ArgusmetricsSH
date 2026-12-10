@@ -1218,6 +1218,7 @@ async def website_goals(
             "name": goal.name,
             "event_name": goal.event_name,
             "path_pattern": goal.path_pattern,
+            "event_properties": goal.event_properties,
             "value": float(goal.value) if goal.value is not None else None,
             "value_currency": goal.currency,
             "created_at": goal.created_at.isoformat() if goal.created_at else None,

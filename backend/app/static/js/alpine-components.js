@@ -393,6 +393,8 @@ document.addEventListener('alpine:init', () => {
         //: for one that counts a visit to a page.
         kind: 'event',
         pagePath: '',
+        //: The properties the event must carry, one "name = value" a line.
+        propertyLines: '',
         //: What one conversion is worth, as typed: a string, empty for none.
         value: '',
         currency: '',
@@ -408,6 +410,7 @@ document.addEventListener('alpine:init', () => {
         get formName() { return modelFor(this, 'name') },
         get formEventName() { return modelFor(this, 'eventName') },
         get formPagePath() { return modelFor(this, 'pagePath') },
+        get formProperties() { return modelFor(this, 'propertyLines') },
         get formValue() { return modelFor(this, 'value') },
         get formCurrency() { return modelFor(this, 'currency') },
         get hasValueTyped() { return String(this.value ?? '').trim() !== '' },
@@ -462,6 +465,7 @@ document.addEventListener('alpine:init', () => {
             this.eventNameEdited = false
             this.kind = 'event'
             this.pagePath = ''
+            this.propertyLines = ''
             this.value = ''
             this.currency = this.defaultCurrency
             this.editingGoal = null
@@ -516,6 +520,9 @@ document.addEventListener('alpine:init', () => {
             this.kind = goal.path_pattern ? 'page' : 'event'
             this.pagePath = goal.path_pattern || ''
             this.eventName = goal.event_name || ''
+            this.propertyLines = Object.entries(goal.event_properties || {})
+                .map(([key, wanted]) => `${key} = ${wanted}`)
+                .join('\n')
             this.value = goal.value === null || goal.value === undefined ? '' : String(goal.value)
             this.currency = goal.value_currency || this.defaultCurrency
             // Editing an existing goal: its event name is already the
@@ -605,6 +612,19 @@ document.addEventListener('alpine:init', () => {
             const body = this.kind === 'page'
                 ? { name: this.name, path_pattern: this.pagePath.trim() }
                 : { name: this.name, event_name: this.eventName }
+            if (this.kind === 'event') {
+                // "name = value" a line, ":" as well; a line with neither is
+                // a name with no value, which the server refuses in words.
+                // Always sent, so emptying the field removes them.
+                const pairs = {}
+                for (const line of String(this.propertyLines || '').split('\n')) {
+                    if (!line.trim()) continue
+                    const at = line.search(/[=:]/)
+                    const key = (at === -1 ? line : line.slice(0, at)).trim()
+                    pairs[key] = at === -1 ? '' : line.slice(at + 1).trim()
+                }
+                body.event_properties = pairs
+            }
             // Always sent, null for none: on an update, leaving it out would
             // keep a value somebody has just emptied the field to remove.
             // x-model on a number field may hand over a number or a string.
@@ -644,6 +664,7 @@ document.addEventListener('alpine:init', () => {
                     name: data.name,
                     event_name: data.event_name,
                     path_pattern: data.path_pattern,
+                    event_properties: data.event_properties,
                     value: data.value,
                     value_currency: data.currency,
                 }
@@ -746,6 +767,10 @@ document.addEventListener('alpine:init', () => {
                 // must not be taken for it.
                 if (!this.goal.event_name) return
                 if (!event.detail || event.detail.eventName !== this.goal.event_name) return
+                // When the server says which goals converted, only those go
+                // up: one event can carry goals asking for other properties.
+                const ids = event.detail.goalIds
+                if (Array.isArray(ids) && !ids.includes(this.goal.id)) return
                 this.live += 1
                 this.justConverted = false
                 // A frame apart, so a second conversion restarts the pulse.
@@ -767,6 +792,14 @@ document.addEventListener('alpine:init', () => {
         get rowName() { return this.goal.name },
         get rowEventName() { return this.goal.path_pattern || this.goal.event_name },
         get rowKind() { return this.goal.path_pattern ? 'Page' : 'Event' },
+        get hasProperties() {
+            return !!this.goal.event_properties && Object.keys(this.goal.event_properties).length > 0
+        },
+        get rowProperties() {
+            return Object.entries(this.goal.event_properties || {})
+                .map(([key, wanted]) => `${key} = ${wanted}`)
+                .join(', ')
+        },
         get rowCreatedAt() {
             return new Date(this.goal.created_at).toLocaleDateString()
         },
@@ -1247,7 +1280,7 @@ document.addEventListener('alpine:init', () => {
                     detail: { message: `${name} just converted` },
                 }))
                 window.dispatchEvent(new CustomEvent('goal-converted', {
-                    detail: { eventName: message.data.event_name },
+                    detail: { eventName: message.data.event_name, goalIds: message.data.goal_ids },
                 }))
             }
             this.ws.onclose = () => {

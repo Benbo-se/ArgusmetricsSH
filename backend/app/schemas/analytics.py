@@ -636,15 +636,32 @@ class GoalCreate(BaseModel):
         description="The currency `value` is in, three letters (SEK, EUR, USD)",
         example="SEK",
     )
+    event_properties: Optional[Dict[str, Any]] = Field(
+        None,
+        description=(
+            "For a goal on an event: properties the event must carry to convert "
+            "it, compared as text ({\"plan\": \"pro\"}). At most five. Null or "
+            "empty for any event of the name. Left out of an update, the goal "
+            "keeps what it has."
+        ),
+        example={"plan": "pro"},
+    )
 
     @model_validator(mode="after")
     def _event_or_page(self):
-        from app.services.goals_service import normalise_goal_value, normalise_path_pattern
+        from app.services.goals_service import (
+            normalise_event_properties, normalise_goal_value, normalise_path_pattern,
+        )
 
         if (self.event_name is None) == (self.path_pattern is None):
             raise ValueError("A goal counts an event or a page: give event_name or path_pattern, not both")
         if self.path_pattern is not None:
             self.path_pattern = normalise_path_pattern(self.path_pattern)
+            if self.event_properties:
+                raise ValueError("Properties belong to a goal on an event, not on a page")
+        properties = normalise_event_properties(self.event_properties)
+        if properties != self.event_properties:
+            self.event_properties = properties
         value, currency = normalise_goal_value(self.value, self.currency)
         # Assigned only when it changes: pydantic counts an assignment as a
         # field given, and an update tells "left out" from "cleared" by that.
@@ -682,6 +699,7 @@ class GoalResponse(BaseModel):
     path_pattern: Optional[str] = None
     value: Optional[float] = None
     currency: Optional[str] = None
+    event_properties: Optional[Dict[str, str]] = None
     created_at: datetime
 
     class Config:
@@ -765,6 +783,9 @@ class GoalStatsItem(BaseModel):
     name: str
     event_name: Optional[str] = Field(default=None, description="For a goal on an event")
     path_pattern: Optional[str] = Field(default=None, description="For a goal on a page")
+    event_properties: Optional[Dict[str, str]] = Field(
+        default=None, description="Properties the event must carry, for a goal on an event"
+    )
     conversions: int
     converters: int = Field(default=0, description="Unique visitors who converted at least once")
     conversion_rate: float = Field(description="Unique converters as a percentage of unique visitors (0-100)")
