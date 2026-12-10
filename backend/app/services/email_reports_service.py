@@ -22,6 +22,43 @@ from app.services import email_layout
 
 logger = logging.getLogger(__name__)
 
+#: How many people one website's report may go to.
+MAX_RECIPIENTS = 5
+
+
+def normalise_recipients(value: Optional[str]) -> Optional[str]:
+    """Report recipients as they are stored: "a@x.se, b@y.se", or None (#218).
+
+    Typed with commas, semicolons, spaces or line breaks between them, as
+    people paste lists. Each address is checked the way a single one always
+    was, a repeated one is kept once, and there may be five. Raises
+    ValueError with a sentence for the settings page.
+    """
+    import re
+    from email_validator import EmailNotValidError, validate_email
+
+    parts = [p for p in re.split(r"[,;\s]+", value or "") if p]
+    if not parts:
+        return None
+    kept, seen = [], set()
+    for part in parts:
+        try:
+            address = validate_email(part, check_deliverability=False).normalized
+        except EmailNotValidError:
+            raise ValueError(f"{part[:80]} is not an email address")
+        if address.lower() in seen:
+            continue
+        seen.add(address.lower())
+        kept.append(address)
+    if len(kept) > MAX_RECIPIENTS:
+        raise ValueError(f"A report goes to at most {MAX_RECIPIENTS} addresses")
+    return ", ".join(kept)
+
+
+def report_recipients(stored: Optional[str]) -> List[str]:
+    """The stored list as addresses, one each."""
+    return [p.strip() for p in (stored or "").split(",") if p.strip()]
+
 
 class EmailReportsService:
     """
@@ -389,11 +426,17 @@ class EmailReportsService:
 
             subject = f"{settings.APP_NAME} - {report_data['period']} Report for {website.name}"
 
-            success = email_service.send_email(
-                to=website.email_reports_recipient,
-                subject=subject,
-                html_content=html_content
-            )
+            # One mail per address: nobody on the list sees the others.
+            sent = [
+                email_service.send_email(to=to, subject=subject, html_content=html_content)
+                for to in report_recipients(website.email_reports_recipient)
+            ]
+            success = bool(sent) and all(sent)
+            if sent and not success:
+                logger.error(
+                    f"Email report for website {website_id} reached "
+                    f"{sum(sent)} of {len(sent)} recipients"
+                )
 
             if success:
                 logger.info(f"Email report sent successfully for website {website_id}")

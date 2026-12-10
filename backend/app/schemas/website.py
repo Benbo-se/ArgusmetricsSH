@@ -179,7 +179,7 @@ class WebsiteResponse(BaseModel):
     )
     email_reports_recipient: Optional[str] = Field(
         None,
-        description="Email address to send reports to",
+        description="Up to five addresses reports go to, separated by commas",
         example="user@example.com"
     )
     email_reports_day: Optional[int] = Field(
@@ -467,10 +467,10 @@ class EmailReportsConfig(BaseModel):
         description="Report frequency (weekly or monthly)",
         example="weekly"
     )
-    recipient: EmailStr = Field(
+    recipient: str = Field(
         ...,
-        description="Email address to send reports to",
-        example="user@example.com"
+        description="Up to five addresses to send reports to, separated by commas",
+        example="user@example.com, partner@example.com"
     )
     day: int = Field(
         ...,
@@ -479,6 +479,15 @@ class EmailReportsConfig(BaseModel):
         le=31,
         example=1
     )
+
+    @field_validator('recipient')
+    @classmethod
+    def validate_recipients(cls, v: str) -> str:
+        from app.services.email_reports_service import normalise_recipients
+        normalised = normalise_recipients(v)
+        if normalised is None:
+            raise ValueError("Give at least one address to send reports to")
+        return normalised
 
     @field_validator('day')
     @classmethod

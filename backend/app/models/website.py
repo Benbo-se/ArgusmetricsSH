@@ -51,7 +51,8 @@ class Website(Base):
     # Email Reports Configuration
     email_reports_enabled = Column(Boolean, default=False, nullable=False, index=True)
     email_reports_frequency = Column(String(20), nullable=True)  # 'weekly' or 'monthly'
-    email_reports_recipient = Column(String(255), nullable=True)
+    # Up to five addresses, ", " between them (see report_recipients).
+    email_reports_recipient = Column(String(1300), nullable=True)
     email_reports_day = Column(Integer, nullable=True)  # 1-7 for weekly (Mon-Sun), 1-31 for monthly
 
     # Public Dashboard Configuration
