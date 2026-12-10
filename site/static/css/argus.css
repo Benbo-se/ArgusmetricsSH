@@ -537,7 +537,9 @@ main > section { counter-increment: band; }
     .xray { grid-template-columns: 1fr; }
     .xray-arrow { flex-direction: row; padding: 14px 0; }
     .xray-arrow svg { transform: rotate(90deg); }
-    .tour-stage { grid-template-columns: 1fr; gap: 22px; }
+    /* .is-scene too: its own two columns outrank the plain class, and a
+       phone was left with the animation squeezed into a 28px column. */
+    .tour-stage, .tour-stage.is-scene { grid-template-columns: 1fr; gap: 22px; }
     .host { grid-template-columns: 1fr; gap: 36px; }
     .also { grid-template-columns: 1fr; gap: 18px; }
     .also ul { columns: 2; }

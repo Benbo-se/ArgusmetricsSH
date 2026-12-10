@@ -152,6 +152,18 @@
 .an-m .ag-dbg { left: 16px; top: 334px; width: 488px; height: 132px; }
 .an-m .ag-dbg .lines { line-height: 1.5; font-size: 12px; }
 .an-m .ag-goals { left: 16px; top: 476px; width: 488px; height: 108px; }
+/* The click on the goal: the dashboard, filtered to its converters, over the request. */
+.ag-filt { left: 478px; top: 24px; width: 458px; height: 200px; z-index: 5; box-shadow: 0 10px 30px rgba(17,24,39,.16); }
+.ag-chip { margin-left: auto; display: inline-flex; gap: .35em; align-items: baseline; padding: 3px 10px; border-radius: 99px;
+  background: #dcebe7; color: #085a55; font-weight: 500; font-size: 12px; }
+.ag-chip b { font-weight: 700; }
+.ag-fstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 16px 16px 8px; }
+.ag-fstats small { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #6f7384; font-weight: 600; }
+.ag-fstats b { display: block; margin-top: 4px; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-fnote { margin: 4px 16px 0; font-size: 13px; color: #3a3f52; line-height: 1.45; }
+.an-m .ag-filt { left: 16px; top: 334px; width: 488px; height: 132px; }
+.an-m .ag-fstats { padding: 12px 14px 6px; }
+.an-m .ag-fstats b { font-size: 19px; }
 .an-m .ag-shop .body { padding: 10px 16px; }
 .an-m .ag-order { bottom: 12px; padding: 9px; }
 
