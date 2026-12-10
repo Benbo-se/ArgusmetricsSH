@@ -861,6 +861,8 @@ async def create_goal(
         name=goal_data.name,
         event_name=goal_data.event_name,
         path_pattern=goal_data.path_pattern,
+        value=goal_data.value,
+        currency=goal_data.currency,
     )
 
     if not goal:
@@ -1172,6 +1174,12 @@ async def update_goal(
     goal.name = goal_data.name
     goal.event_name = goal_data.event_name
     goal.path_pattern = goal_data.path_pattern
+    # Only when the request says something about it: a client that renames a
+    # goal through this endpoint, and was written before goals had a value,
+    # must not wipe the one somebody set on the goals page.
+    if "value" in goal_data.model_fields_set:
+        goal.value = goal_data.value
+        goal.currency = goal_data.currency
 
     db.commit()
     db.refresh(goal)

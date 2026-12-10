@@ -44,6 +44,43 @@ def normalise_path_pattern(pattern: str) -> str:
     return pattern
 
 
+#: The largest value a goal may carry: what the column holds, rounded down to
+#: a figure nobody puts on one conversion by accident.
+MAX_GOAL_VALUE = 1_000_000_000
+
+
+def normalise_goal_value(value, currency) -> Tuple[Optional[float], Optional[str]]:
+    """A goal's value and currency as they are stored: both, or neither.
+
+    A value is rounded to cents, and a currency is three letters, upper
+    case. Raises ValueError with a sentence for the form, as
+    normalise_path_pattern does.
+    """
+    currency = (currency or "").strip().upper() or None
+    if value is None:
+        # A currency alone means nothing; it goes with the value it was for.
+        return None, None
+    if value != value or value in (float("inf"), float("-inf")):
+        raise ValueError("A value is a number, like 500")
+    value = round(float(value), 2)
+    if value <= 0:
+        raise ValueError("A value is more than zero. Leave it empty for a goal with no value")
+    if value > MAX_GOAL_VALUE:
+        raise ValueError("That is more than one conversion can be worth here (1,000,000,000)")
+    if currency is None:
+        raise ValueError("Give the currency the value is in, like SEK or EUR")
+    if len(currency) != 3 or not currency.isascii() or not currency.isalpha():
+        raise ValueError("A currency is three letters, like SEK or EUR")
+    return value, currency
+
+
+def goal_worth(goal, conversions: int) -> Optional[float]:
+    """Conversions times the goal's value, or None for a goal without one."""
+    if goal.value is None:
+        return None
+    return round(float(goal.value) * conversions, 2)
+
+
 #: The pattern as a LIKE pattern, in SQL, so matching a pageview against every
 #: page goal of its website is one statement. Backslash, % and _ are escaped
 #: before * becomes %: a goal on /50%_off must not match /50xyoff.
@@ -260,6 +297,8 @@ class GoalsService:
         name: str,
         event_name: Optional[str] = None,
         path_pattern: Optional[str] = None,
+        value: Optional[float] = None,
+        currency: Optional[str] = None,
     ) -> Optional[Goal]:
         """Create a new goal for a website: an event, or a page.
 
@@ -290,6 +329,8 @@ class GoalsService:
                 name=name,
                 event_name=None if path_pattern is not None else event_name,
                 path_pattern=path_pattern,
+                value=value,
+                currency=currency if value is not None else None,
             )
 
             self.db.add(goal)
@@ -407,6 +448,9 @@ class GoalsService:
                     "conversions": row["conversions"],
                     "converters": row["converters"],
                     "conversion_rate": row["rate"],
+                    "value": float(goal.value) if goal.value is not None else None,
+                    "currency": goal.currency,
+                    "worth": goal_worth(goal, row["conversions"]),
                 })
 
             return {

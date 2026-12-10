@@ -205,7 +205,7 @@ because the refusal guards only the order in which things are created.
 cd e2e && npx playwright test
 ```
 
-1475 backend tests and 177 end-to-end tests. They run against a real Postgres
+1504 backend tests and 179 end-to-end tests. They run against a real Postgres
 and a real browser; nothing important is mocked.
 
 Some of them are unusual and deliberate:
