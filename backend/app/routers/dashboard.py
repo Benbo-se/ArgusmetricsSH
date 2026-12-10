@@ -1215,12 +1215,22 @@ async def website_goals(
             "name": goal.name,
             "event_name": goal.event_name,
             "path_pattern": goal.path_pattern,
+            "value": float(goal.value) if goal.value is not None else None,
+            "value_currency": goal.currency,
             "created_at": goal.created_at.isoformat() if goal.created_at else None,
             **activity["goals"].get(goal.id, quiet),
             **spent.get(goal.id, nothing),
         }
         for goal in goals
     ]
+
+    # The currency a new value is in unless somebody types another: the one
+    # the site's goals already use, else the one it sells in, else none.
+    value_currency = next((g.currency for g in goals if g.currency), None)
+    if value_currency is None:
+        value_currency = next(
+            (s["currency"] for s in spent.values() if s.get("currency")), None
+        )
 
     # A chip per filter, each with the address that is this page without it.
     # Links and not script: a filter here only ever changes by loading again.
@@ -1244,6 +1254,7 @@ async def website_goals(
         "website": website,
         "goals": goals_data,
         "goal_visitors": activity["visitors"],
+        "value_currency": value_currency or "",
         "filters": filters,
         "filter_query": filters.query_string(),
         "filter_links": {item[0]: without(item[0]) for item in items},

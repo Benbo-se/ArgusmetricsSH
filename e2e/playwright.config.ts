@@ -55,7 +55,7 @@ export default defineConfig({
     },
     {
       name: 'goaledit',
-      testMatch: /goaledit\.spec\.ts/,
+      testMatch: /goal(edit|value)\.spec\.ts/,
       dependencies: ['auth'],
     },
     {

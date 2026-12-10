@@ -393,6 +393,12 @@ document.addEventListener('alpine:init', () => {
         //: for one that counts a visit to a page.
         kind: 'event',
         pagePath: '',
+        //: What one conversion is worth, as typed: a string, empty for none.
+        value: '',
+        currency: '',
+        //: The currency the form starts with: the one the site's goals use,
+        //: or the one it sells in. From data-value-currency.
+        defaultCurrency: '',
         //: True once the event name has been typed in directly, after which
         //: it stops following the label.
         eventNameEdited: false,
@@ -401,6 +407,9 @@ document.addEventListener('alpine:init', () => {
         get formName() { return modelFor(this, 'name') },
         get formEventName() { return modelFor(this, 'eventName') },
         get formPagePath() { return modelFor(this, 'pagePath') },
+        get formValue() { return modelFor(this, 'value') },
+        get formCurrency() { return modelFor(this, 'currency') },
+        get hasValueTyped() { return String(this.value ?? '').trim() !== '' },
         get isEventKind() { return this.kind === 'event' },
         get isPageKind() { return this.kind === 'page' },
         get eventKindClass() { return this.kind === 'event' ? 'is-on' : '' },
@@ -415,6 +424,8 @@ document.addEventListener('alpine:init', () => {
         init() {
             const el = document.getElementById('goals-data')
             this.goals = el ? JSON.parse(el.textContent) : []
+            this.defaultCurrency = this.$el.dataset.valueCurrency || ''
+            this.currency = this.defaultCurrency
         },
 
         get hasGoals() { return this.goals.length > 0 },
@@ -447,6 +458,8 @@ document.addEventListener('alpine:init', () => {
             this.eventNameEdited = false
             this.kind = 'event'
             this.pagePath = ''
+            this.value = ''
+            this.currency = this.defaultCurrency
             this.editingGoal = null
             this.error = null
         },
@@ -499,6 +512,8 @@ document.addEventListener('alpine:init', () => {
             this.kind = goal.path_pattern ? 'page' : 'event'
             this.pagePath = goal.path_pattern || ''
             this.eventName = goal.event_name || ''
+            this.value = goal.value === null || goal.value === undefined ? '' : String(goal.value)
+            this.currency = goal.value_currency || this.defaultCurrency
             // Editing an existing goal: its event name is already the
             // customer's, and renaming the goal must not silently change the
             // name their site is sending.
@@ -586,6 +601,12 @@ document.addEventListener('alpine:init', () => {
             const body = this.kind === 'page'
                 ? { name: this.name, path_pattern: this.pagePath.trim() }
                 : { name: this.name, event_name: this.eventName }
+            // Always sent, null for none: on an update, leaving it out would
+            // keep a value somebody has just emptied the field to remove.
+            // x-model on a number field may hand over a number or a string.
+            const typed = String(this.value ?? '').trim().replace(',', '.')
+            body.value = typed === '' ? null : Number(typed)
+            body.currency = typed === '' ? null : String(this.currency || '').trim().toUpperCase()
 
             try {
                 const editing = this.editingGoal
@@ -613,14 +634,31 @@ document.addEventListener('alpine:init', () => {
                     return
                 }
 
+                // The API calls the value's currency `currency`; on the card
+                // that name is the currency of the converters' orders.
+                const own = {
+                    name: data.name,
+                    event_name: data.event_name,
+                    path_pattern: data.path_pattern,
+                    value: data.value,
+                    value_currency: data.currency,
+                }
                 if (editing) {
                     const index = this.goals.findIndex((g) => g.id === editing.id)
                     // Merged, not replaced: the API answers with the goal
                     // alone, and the card's numbers came with the page.
-                    if (index !== -1) this.goals[index] = { ...this.goals[index], ...data }
+                    if (index !== -1) this.goals[index] = { ...this.goals[index], ...own }
                 } else {
-                    this.goals.unshift({ conversions: 0, rate: null, spark: null, ...data })
+                    this.goals.unshift({
+                        id: data.id,
+                        created_at: data.created_at,
+                        conversions: 0,
+                        rate: null,
+                        spark: null,
+                        ...own,
+                    })
                 }
+                if (own.value_currency) this.defaultCurrency = own.value_currency
 
                 const message = editing
                     ? 'Goal updated successfully'
@@ -681,6 +719,15 @@ document.addEventListener('alpine:init', () => {
      * same thing for the same reason: openEdit(goal) is a call with an
      * argument and cannot appear in an attribute.
      */
+    /** 500 as "500", 12.5 as "12.50": cents only when there are any. */
+    function goalMoney(amount) {
+        const whole = Math.round(amount * 100) % 100 === 0
+        return Number(amount).toLocaleString('en-US', {
+            minimumFractionDigits: whole ? 0 : 2,
+            maximumFractionDigits: 2,
+        })
+    }
+
     Alpine.data('goalRow', () => ({
         // True for a moment after this goal converts (see liveConversions).
         justConverted: false,
@@ -724,6 +771,16 @@ document.addEventListener('alpine:init', () => {
         },
         get hasRate() { return this.goal.rate !== null && this.goal.rate !== undefined },
         get rowRate() { return `${this.goal.rate}% of visitors` },
+        // Conversions times the value set on the goal, live conversions
+        // included: the count beside it goes up, and so does this.
+        get hasWorth() { return this.goal.value !== null && this.goal.value !== undefined },
+        get rowWorth() {
+            const count = (this.goal.conversions || 0) + this.live
+            return `${goalMoney(count * this.goal.value)} ${this.goal.value_currency || ''}`.trim()
+        },
+        get rowEach() {
+            return `worth, at ${goalMoney(this.goal.value)} ${this.goal.value_currency || ''} each`
+        },
         // What this goal's converters went on to spend. Shown only when
         // they ordered something: a site without a shop gets no empty line.
         get hasRevenue() { return (this.goal.orders || 0) > 0 },

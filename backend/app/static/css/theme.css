@@ -1389,6 +1389,20 @@ code, pre, kbd, .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono
     color: var(--text-muted);
 }
 .goal-revenue b { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+/* What a goal is worth by the value set on it (#208). The same line as the
+   revenue below it; when both show they share one rule above them. */
+.goal-worth {
+    margin-top: .75rem;
+    padding-top: .7rem;
+    border-top: 1px solid var(--border-subtle);
+    font-size: .8125rem;
+    line-height: 1.4;
+    color: var(--text-muted);
+}
+.goal-worth b { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.goal-worth:not([style*="display: none"]) + .goal-revenue { margin-top: .3rem; padding-top: 0; border-top: 0; }
+/* The value and its currency on one line, the currency narrow. */
+.goal-value-fields { display: grid; grid-template-columns: 1fr 5.5rem; gap: .5rem; }
 
 /* A goal counts an event or a page (#208). On the card, the word before the
    name of the thing; in the form, the choice between the two. */

@@ -622,15 +622,36 @@ class GoalCreate(BaseModel):
         max_length=500,
         example="/thanks"
     )
+    value: Optional[float] = Field(
+        None,
+        description=(
+            "What one conversion is worth, for a site with no orders to measure "
+            "it by. With `currency`; null for none. Left out of an update, the "
+            "goal keeps the value it has."
+        ),
+        example=500,
+    )
+    currency: Optional[str] = Field(
+        None,
+        description="The currency `value` is in, three letters (SEK, EUR, USD)",
+        example="SEK",
+    )
 
     @model_validator(mode="after")
     def _event_or_page(self):
-        from app.services.goals_service import normalise_path_pattern
+        from app.services.goals_service import normalise_goal_value, normalise_path_pattern
 
         if (self.event_name is None) == (self.path_pattern is None):
             raise ValueError("A goal counts an event or a page: give event_name or path_pattern, not both")
         if self.path_pattern is not None:
             self.path_pattern = normalise_path_pattern(self.path_pattern)
+        value, currency = normalise_goal_value(self.value, self.currency)
+        # Assigned only when it changes: pydantic counts an assignment as a
+        # field given, and an update tells "left out" from "cleared" by that.
+        if value != self.value:
+            self.value = value
+        if currency != self.currency:
+            self.currency = currency
         return self
 
     class Config:
@@ -659,6 +680,8 @@ class GoalResponse(BaseModel):
     name: str
     event_name: Optional[str] = None
     path_pattern: Optional[str] = None
+    value: Optional[float] = None
+    currency: Optional[str] = None
     created_at: datetime
 
     class Config:
@@ -740,10 +763,14 @@ class GoalStatsItem(BaseModel):
     """
     goal_id: int
     name: str
-    event_name: str
+    event_name: Optional[str] = Field(default=None, description="For a goal on an event")
+    path_pattern: Optional[str] = Field(default=None, description="For a goal on a page")
     conversions: int
     converters: int = Field(default=0, description="Unique visitors who converted at least once")
     conversion_rate: float = Field(description="Unique converters as a percentage of unique visitors (0-100)")
+    value: Optional[float] = Field(default=None, description="What one conversion is worth, as the goal says")
+    currency: Optional[str] = Field(default=None, description="The currency of value and worth")
+    worth: Optional[float] = Field(default=None, description="Conversions times value, for a goal with a value")
 
 
 class GoalStatsResponse(BaseModel):

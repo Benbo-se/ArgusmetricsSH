@@ -3,7 +3,7 @@ Goal model for tracking custom conversion events.
 
 Goals allow users to track specific events like signups, purchases, downloads, etc.
 """
-from sqlalchemy import CheckConstraint, Column, Integer, String, DateTime, ForeignKey, Index
+from sqlalchemy import CheckConstraint, Column, Integer, String, DateTime, ForeignKey, Index, Numeric
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -31,6 +31,10 @@ class Goal(Base):
     name = Column(String(255), nullable=False)
     event_name = Column(String(255), nullable=True)
     path_pattern = Column(String(500), nullable=True)
+    # What one conversion is worth to the owner, for a site with no orders to
+    # measure it by. Both or neither (goals_value_with_currency).
+    value = Column(Numeric(12, 2), nullable=True)
+    currency = Column(String(3), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships
@@ -42,6 +46,10 @@ class Goal(Base):
         CheckConstraint(
             '(event_name IS NOT NULL) <> (path_pattern IS NOT NULL)',
             name='goals_event_or_path',
+        ),
+        CheckConstraint(
+            '(value IS NULL) = (currency IS NULL) AND (value IS NULL OR value > 0)',
+            name='goals_value_with_currency',
         ),
     )
 
