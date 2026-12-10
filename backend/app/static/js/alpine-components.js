@@ -1610,9 +1610,15 @@ document.addEventListener('alpine:init', () => {
                 )
                 const data = await response.json()
                 if (!response.ok) {
-                    this.errorMessage = data.detail || 'Failed to save settings'
+                    // A refused address comes back as a list of problems,
+                    // each with the server's sentence behind pydantic's prefix.
+                    const first = Array.isArray(data.details) ? data.details[0] : null
+                    const refused = first && first.msg ? first.msg.replace(/^Value error, /, '') : null
+                    this.errorMessage = refused || data.detail || 'Failed to save settings'
                     return
                 }
+                // As stored: one way of writing the list, whatever was typed.
+                if (data.email_reports_recipient) this.sendTo = data.email_reports_recipient
                 this.showSuccess = true
                 setTimeout(() => { this.showSuccess = false }, 3000)
             } catch (error) {
