@@ -281,7 +281,8 @@
                     <button class="chip" type="button" role="tab" aria-pressed="true" data-pane="overview">The overview</button>
                     <button class="chip" type="button" role="tab" aria-pressed="false" data-pane="breakdowns">Sources, pages, places, devices</button>
                     <button class="chip" type="button" role="tab" aria-pressed="false" data-pane="filter">Filter by anything</button>
-                    <button class="chip" type="button" role="tab" aria-pressed="false" data-pane="goal">A goal in one line</button>
+                    <button class="chip" type="button" role="tab" aria-pressed="false" data-pane="goal">Goals</button>
+                    <button class="chip" type="button" role="tab" aria-pressed="false" data-pane="rules">Rules and alerts</button>
                 </div>
 
                 <div class="tour-stage tour-pane" data-pane="overview">
@@ -296,7 +297,7 @@
                             <li>Anomaly detection against your own baseline</li>
                         </ul>
                     </div>
-                    <div class="shot"><img src="{{ static('img/tour-overview.webp') }}" width="1600" height="1806" loading="lazy" alt="The Argusmetrics overview: eight stat tiles, and a 30-day visitor graph with two notes marked on it."></div>
+                    <div class="shot"><img src="{{ static('img/tour-overview.webp') }}" width="1600" height="1801" loading="lazy" alt="The Argusmetrics overview: eight stat tiles, engaged visitors among them, and a 30-day visitor graph with two notes marked on it."></div>
                 </div>
 
                 <div class="tour-stage tour-pane" data-pane="breakdowns" hidden>
@@ -311,14 +312,14 @@
                             <li>Revenue per product, in any currency</li>
                         </ul>
                     </div>
-                    <div class="shot"><img src="{{ static('img/tour-breakdowns.webp') }}" width="1600" height="1728" loading="lazy" alt="Four tabbed cards: Sources with referrers by name, Pages, Locations with countries, and Devices."></div>
+                    <div class="shot"><img src="{{ static('img/tour-breakdowns.webp') }}" width="1600" height="1705" loading="lazy" alt="Four tabbed cards: Sources with referrers by name, Pages, Locations with countries, and Devices."></div>
                 </div>
 
                 <div class="tour-stage tour-pane" data-pane="filter" hidden>
                     <div class="tour-text">
                         <span class="eyebrow-m">03</span>
                         <h3>Click a row. The whole page follows.</h3>
-                        <p>Swedish visitors on iOS who landed on the subscription page: three clicks, and every number, graph and list is about them.</p>
+                        <p>Swedish visitors on a phone who went on to subscribe: three clicks, and every number, graph and list is about them.</p>
                         <ul>
                             <li>Filter by country, page, source, campaign, device, goal or engagement</li>
                             <li>Dark mode that follows your system</li>
@@ -326,7 +327,7 @@
                             <li>Share it publicly, with or without a password</li>
                         </ul>
                     </div>
-                    <div class="shot is-dark"><img src="{{ static('img/tour-filter.webp') }}" width="1600" height="1879" loading="lazy" alt="The dashboard in dark mode, filtered to Sweden, the subscription page and iOS, with the filters shown as chips."></div>
+                    <div class="shot is-dark"><img src="{{ static('img/tour-filter.webp') }}" width="1600" height="1857" loading="lazy" alt="The dashboard in dark mode, filtered to Sweden, phones and the goal Prenumeration startad, with the filters shown as chips."></div>
                 </div>
 
                 <div class="tour-stage tour-pane is-scene" data-pane="goal" hidden>
@@ -342,6 +343,21 @@
                         </ul>
                     </div>
                     <div class="scene">{% include "_anim_goal.html" %}</div>
+                </div>
+
+                <div class="tour-stage tour-pane is-scene" data-pane="rules" hidden>
+                    <div class="tour-text">
+                        <span class="eyebrow-m">05</span>
+                        <h3>Leave out what is not a visitor. Hear when something happens.</h3>
+                        <p>Your office, a developer's connection, a spam referrer, the staging host: one rule each, and their visits are turned away before anything is stored. When an hour runs far past its usual traffic, or goes silent where there is always some, you hear about it.</p>
+                        <ul>
+                            <li>Rules on an address or a range, a country, a page, a referrer or a hostname</li>
+                            <li>Each rule shows how many requests it turned away</li>
+                            <li>Alerts for a spike and for a silent hour, measured against the same hour on each of the last seven days</li>
+                            <li>By mail, and as JSON to any webhook: a chat channel or a program of your own</li>
+                        </ul>
+                    </div>
+                    <div class="scene">{% include "_anim_rules.html" %}</div>
                 </div>
             </div>
 
@@ -417,6 +433,8 @@
                         <tr><th scope="row">No IP addresses stored</th><td class="us"><span class="yes">Yes</span></td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td></tr>
                         <tr><th scope="row">Script size, gzipped</th><td class="us mono">3.4 KB</td><td class="mono">~155 KB</td><td class="mono">1.3 KB</td></tr>
                         <tr><th scope="row">Custom events</th><td class="us"><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td></tr>
+                        <tr><th scope="row">A money value on a goal</th><td class="us"><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td>Business plan</td></tr>
+                        <tr><th scope="row">Traffic alerts</th><td class="us">Mail and webhook</td><td>Mail</td><td>Mail</td></tr>
                         <tr><th scope="row">Team collaboration</th><td class="us"><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td>Paid only</td></tr>
                         <tr><th scope="row">Open source</th><td class="us"><span class="yes">Yes</span></td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td></tr>
                         <tr><th scope="row">Run it on your own server</th><td class="us"><span class="yes">Yes</span></td><td><span class="no">No</span></td><td>Community Edition</td></tr>
