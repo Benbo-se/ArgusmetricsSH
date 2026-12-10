@@ -8,7 +8,7 @@ import { test, expect, Page } from '@playwright/test';
  * the part a seek cannot prove: that the clock actually runs.
  */
 
-const SCENES = 5;  // snippet, goal (in the tour, behind its tab), server, banner, ip
+const SCENES = 6;  // snippet, goal and rules (in the tour, behind tabs), server, banner, ip
 
 async function scenes(page: Page) {
   return page.locator('.an-wrap');
@@ -21,7 +21,7 @@ async function frame(page: Page, index: number, t: number) {
   }, [index, t]);
 }
 
-test('all five scenes start, with nothing in the console', async ({ page }) => {
+test('all six scenes start, with nothing in the console', async ({ page }) => {
   const problems: string[] = [];
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text()); });
   page.on('pageerror', e => problems.push(e.message));
@@ -71,6 +71,16 @@ test('the frames show what the copy says', async ({ page }) => {
   await expect(server.locator('.sv-rows tr.hot')).toHaveClass(/an-on/);
   await expect(server.locator('.sv-gone')).toHaveClass(/an-on/);
   await expect(server.locator('.sv-rev b')).toHaveText('2,792 kr');
+
+  // Rules: before the rule nothing is skipped; after it the office's visits
+  // are, the rule has counted them, and the alert has gone out.
+  const rules = wraps.filter({ hasText: '203.0.113.0/24' });
+  await rules.evaluate((w: any) => w.__anRender(2));
+  await expect(rules.locator('.ar-dbg .lines > div').nth(1)).not.toHaveClass(/an-on/);
+  await rules.evaluate((w: any) => w.__anRender(12));
+  await expect(rules.locator('.ar-row b[data-count]')).toHaveText('14');
+  await expect(rules.locator('.ar-dbg')).toContainText('Blocked by your rule: IP address 203.0.113.0/24');
+  await expect(rules.locator('.ar-hook')).toContainText('"traffic_spike"');
 });
 
 test('prefers-reduced-motion gets one still frame and no clock', async ({ page }) => {
