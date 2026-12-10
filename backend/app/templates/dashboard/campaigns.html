@@ -11,7 +11,10 @@
 {% set has_goals = goals | length > 0 %}
 {% set has_orders = total.orders or total.revenue %}
 {% set carried = ('&' ~ filter_query) if filter_query else '' %}
-{% set goal_query = ('&goal=' ~ chosen_goal.id) if chosen_goal else '' %}
+{# "conversions", not "goal": goal= is the filter to a goal's converters
+   (app/services/filters.py), and a report of converters only would count
+   every one of its visitors as converted. #}
+{% set goal_query = ('&conversions=' ~ chosen_goal.id) if chosen_goal else '' %}
 {% macro money(value) -%}
 {{ "{:,.2f}".format(value) if value else "0" }}
 {%- endmacro %}
@@ -44,7 +47,7 @@
             {% for key, value in filters.query_items() %}
             <input type="hidden" name="{{ key }}" value="{{ value }}">
             {% endfor %}
-            {% if chosen_goal %}<input type="hidden" name="goal" value="{{ chosen_goal.id }}">{% endif %}
+            {% if chosen_goal %}<input type="hidden" name="conversions" value="{{ chosen_goal.id }}">{% endif %}
             <input type="date" name="start_date" value="{{ range_start }}" max="{{ site_today }}" aria-label="First day"
                    class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
             <span class="text-sm text-gray-500">to</span>
@@ -120,7 +123,7 @@
                 <input type="hidden" name="{{ key }}" value="{{ value }}">
                 {% endfor %}
                 <label for="camp-goal">Conversions of</label>
-                <select id="camp-goal" name="goal" class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                <select id="camp-goal" name="conversions" class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
                     <option value="">all goals</option>
                     {% for g in goals %}
                     <option value="{{ g.id }}"{% if chosen_goal and chosen_goal.id == g.id %} selected{% endif %}>{{ g.name }}</option>

@@ -169,6 +169,26 @@ def _engagement(value: str, contains: bool):
     return engaged_row() if value == ENGAGED else false()
 
 
+def _goal(value: str, contains: bool):
+    """Pageviews by the visitors who reached a goal (#208).
+
+    The value is the goal's id. A visitor hash lives for a day, so "the
+    visitors who converted" needs no time bound of its own: the pageviews
+    the rest of the query picks are the ones those visitors made, before
+    and after converting. No website condition either: a goal belongs to one
+    website, and row-level security lets nobody read another's conversions.
+
+    Anything but a number matches nothing, as a mistyped engagement does.
+    """
+    from app.models.goal import GoalConversion
+
+    if not value.isascii() or not value.isdigit() or len(value) > 9:
+        return false()
+    return Pageview.visitor_hash.in_(
+        select(GoalConversion.visitor_hash).where(GoalConversion.goal_id == int(value))
+    )
+
+
 @dataclass(frozen=True)
 class Dimension:
     """Something a pageview can be filtered on."""
@@ -204,6 +224,9 @@ DIMENSIONS: Dict[str, Dimension] = {
         # "Engagement is engaged" shows the visitors who touched a page, and
         # "is not" the ones who opened one and did nothing.
         Dimension("engagement", "Engagement", _engagement, _EXACT),
+        # "Goal is Lead" shows the visitors who converted, everywhere on the
+        # page, and "is not" the ones who did not.
+        Dimension("goal", "Goal", _goal, _EXACT),
     )
 }
 

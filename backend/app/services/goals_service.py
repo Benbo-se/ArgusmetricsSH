@@ -81,6 +81,25 @@ def goal_worth(goal, conversions: int) -> Optional[float]:
     return round(float(goal.value) * conversions, 2)
 
 
+def goal_names(db: Session, website_id: int, filters: Optional[FilterSet]) -> Dict[str, str]:
+    """The names of the goals a page is filtered on, by id as the filter holds it.
+
+    For the chip, which would otherwise read "Goal is 12". Empty, and no
+    query, when no goal is filtered on. A goal of another website is not
+    found, and the chip says so rather than naming it.
+    """
+    wanted = {
+        int(f.value) for f in (filters.filters if filters else ())
+        if f.dimension == "goal" and f.value.isascii() and f.value.isdigit() and len(f.value) <= 9
+    }
+    if not wanted:
+        return {}
+    rows = db.query(Goal.id, Goal.name).filter(
+        Goal.website_id == website_id, Goal.id.in_(wanted)
+    ).all()
+    return {str(goal_id): name for goal_id, name in rows}
+
+
 #: The pattern as a LIKE pattern, in SQL, so matching a pageview against every
 #: page goal of its website is one statement. Backslash, % and _ are escaped
 #: before * becomes %: a goal on /50%_off must not match /50xyoff.

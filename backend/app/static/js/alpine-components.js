@@ -399,6 +399,7 @@ document.addEventListener('alpine:init', () => {
         //: The currency the form starts with: the one the site's goals use,
         //: or the one it sells in. From data-value-currency.
         defaultCurrency: '',
+        pageQuery: '',
         //: True once the event name has been typed in directly, after which
         //: it stops following the label.
         eventNameEdited: false,
@@ -425,6 +426,9 @@ document.addEventListener('alpine:init', () => {
             const el = document.getElementById('goals-data')
             this.goals = el ? JSON.parse(el.textContent) : []
             this.defaultCurrency = this.$el.dataset.valueCurrency || ''
+            // The period and filters of this page, for the links on the cards.
+            this.pageQuery = this.$el.dataset.pageQuery || ''
+
             this.currency = this.defaultCurrency
         },
 
@@ -798,6 +802,13 @@ document.addEventListener('alpine:init', () => {
         get hasNoSpark() { return !this.goal.spark },
         get sparkLine() { return this.goal.spark ? this.goal.spark.line : '' },
         get sparkArea() { return this.goal.spark ? this.goal.spark.area : '' },
+        // The analytics page, over the same period, showing only the
+        // visitors who reached this goal.
+        get visitsHref() {
+            const params = new URLSearchParams(this.pageQuery)
+            params.set('goal', String(this.goal.id))
+            return `/dashboard/website/${window.WEBSITE_ID}?${params.toString()}`
+        },
         edit() { this.openEdit(this.goal) },
         confirmDelete() { this.openDelete(this.goal) },
     }))
@@ -3077,6 +3088,9 @@ document.addEventListener('alpine:init', () => {
         get valueField() { return modelFor(this, 'filterValue') },
         get isOpen() { return this.filterOpen },
         get isProperty() { return this.filterDimension === 'property' },
+        // A goal is picked from a list of the site's goals, not typed.
+        get isGoal() { return this.filterDimension === 'goal' },
+        get isTyped() { return this.filterDimension !== 'goal' },
 
         toggle() { this.filterOpen = !this.filterOpen },
         close() { this.filterOpen = false },
@@ -3091,6 +3105,12 @@ document.addEventListener('alpine:init', () => {
             if (!this.operatorsFor(this.filterDimension).includes(this.filterOperator)) {
                 this.filterOperator = 'is'
             }
+            // The list shows its first goal as chosen, so the value is that
+            // goal until another is picked. Leaving the list, a goal's id is
+            // no value for anything else.
+            const choice = this.$root.querySelector('[data-goal-choice]')
+            if (this.isGoal) this.filterValue = choice ? choice.value : ''
+            else if (choice && this.filterValue === choice.value) this.filterValue = ''
         },
 
         addFilter() {

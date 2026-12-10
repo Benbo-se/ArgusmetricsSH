@@ -11,6 +11,8 @@
             {{ item.value | country_name }}
             {%- elif item.dimension == 'referrer' and item.operator in ('is', 'is_not') -%}
             {{ item.value | referrer_name }}
+            {%- elif item.dimension == 'goal' -%}
+            {{ goal_names.get(item.value) or 'A goal that is not here' }}
             {%- else -%}
             {{ item.value }}
             {%- endif -%}

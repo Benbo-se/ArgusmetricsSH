@@ -114,10 +114,11 @@ class TestAValueNeverBecomesSql:
         for operator in DIMENSIONS[name].operators:
             compiled = _compiled(Filter(name, operator, self.HOSTILE).condition())
             assert "OR '1'" not in str(compiled), (name, operator)
-            if name not in ("screen", "engagement"):
+            if name not in ("screen", "engagement", "goal"):
                 # A screen size that is not the start of a range matches
-                # nothing and so binds nothing. Engagement compares the
-                # value in Python and never hands it to the database.
+                # nothing and so binds nothing, as does a goal that is not
+                # a number. Engagement compares the value in Python and
+                # never hands it to the database.
                 assert any(
                     isinstance(v, str) and "OR '1'" in v for v in compiled.params.values()
                 ), (name, operator)
@@ -745,3 +746,94 @@ class TestTheSharedDashboardHasNoFilters:
 def _stat_numbers(body):
     """Every number shown in a headline tile, in order."""
     return re.findall(r'class="stat-value[^"]*"[^>]*>\s*([^<\s]+)', body)
+
+
+class TestTheGoalFilter:
+    """A goal as a filter: the visitors who reached it, everywhere (#208)."""
+
+    @pytest.fixture
+    def converted(self, db, website, goal, traffic):
+        """Visitor a converted on the goal; b and c did not."""
+        db.execute(
+            text(
+                "INSERT INTO goal_conversions (goal_id, website_id, visitor_hash, timestamp) "
+                "VALUES (:g, :w, 'a', now() - interval '30 minutes')"
+            ),
+            {"g": goal["id"], "w": website["id"]},
+        )
+        db.commit()
+        return goal
+
+    def _pageviews(self, owner_client, website, query):
+        response = owner_client.get(f"/api/v1/analytics/stats/{website['id']}{query}")
+        assert response.status_code == 200, response.text[:300]
+        return response.json()["total_pageviews"]
+
+    def test_is_keeps_the_visitors_who_converted(self, owner_client, website, converted):
+        assert self._pageviews(owner_client, website, f"?goal={converted['id']}") == 1
+
+    def test_is_not_keeps_the_others(self, owner_client, website, converted):
+        assert self._pageviews(owner_client, website, f"?goal__not={converted['id']}") == 2
+
+    def test_it_combines_with_the_other_filters(self, owner_client, website, converted):
+        assert self._pageviews(owner_client, website, f"?goal={converted['id']}&country=NO") == 0
+        assert self._pageviews(owner_client, website, f"?goal={converted['id']}&country=SE") == 1
+
+    @pytest.mark.parametrize("value", ["lead", "1 OR 1=1", "-1", "١٢", "9" * 12])
+    def test_a_value_that_is_not_a_goal_id_matches_nothing(self, owner_client, website, converted, value):
+        from urllib.parse import quote
+        assert self._pageviews(owner_client, website, f"?goal={quote(value)}") == 0
+
+    def test_a_goal_without_conversions_matches_nothing(self, owner_client, db, website, traffic):
+        quiet = db.execute(
+            text(
+                "INSERT INTO goals (website_id, name, event_name) "
+                "VALUES (:w, 'Quiet', 'quiet') RETURNING id"
+            ),
+            {"w": website["id"]},
+        ).scalar()
+        db.commit()
+        assert self._pageviews(owner_client, website, f"?goal={quiet}") == 0
+
+    def test_the_chip_names_the_goal(self, owner_client, website, converted):
+        body = owner_client.get(f"/dashboard/website/{website['id']}?goal={converted['id']}").text
+        chip = next(c for c in _chips(body) if 'data-dimension-chip="goal"' in c)
+        assert "Test goal" in chip
+        assert f">{converted['id']}<" not in chip
+
+    def test_a_goal_of_another_website_is_not_named(
+        self, owner_client, db, website, second_website, traffic
+    ):
+        theirs = db.execute(
+            text(
+                "INSERT INTO goals (website_id, name, event_name) "
+                "VALUES (:w, 'Their secret goal', 'secret') RETURNING id"
+            ),
+            {"w": second_website["id"]},
+        ).scalar()
+        db.commit()
+        body = owner_client.get(f"/dashboard/website/{website['id']}?goal={theirs}").text
+        assert "Their secret goal" not in body
+        assert "A goal that is not here" in body
+
+    def test_the_goal_rows_filter_the_page(self, owner_client, website, converted):
+        body = owner_client.get(f"/dashboard/website/{website['id']}").text
+        assert f'data-filter="goal" data-value="{converted["id"]}"' in body
+
+    def test_the_dialog_lists_the_goals_by_name(self, owner_client, website, converted):
+        body = owner_client.get(f"/dashboard/website/{website['id']}").text
+        dialog = body.split("data-filter-dialog")[1].split("Apply filter")[0]
+        assert f'<option value="{converted["id"]}">Test goal</option>' in dialog
+
+    def test_the_goals_page_and_the_reports_name_it_too(self, owner_client, website, converted):
+        for page in ("goals", "campaigns", "report/page"):
+            body = owner_client.get(
+                f"/dashboard/website/{website['id']}/{page}?goal={converted['id']}"
+            ).text
+            assert 'data-dimension-chip="goal"' in body, page
+            assert "Test goal" in body, page
+
+    def test_the_public_page_has_no_goal_rows_to_click(self, client, shared_website, converted):
+        body = client.get(f"/public/{shared_website['share_token']}").text
+        assert "Test goal" in body
+        assert 'data-filter="goal"' not in body
