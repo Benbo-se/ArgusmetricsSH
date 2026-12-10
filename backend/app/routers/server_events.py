@@ -181,10 +181,12 @@ async def _record(
             ip_address=ip,
             user_agent=user_agent,
             visitor_hash=visitor_hash,
+            properties=event.properties,
         )
         if converted:
             await tracking._tell_live_dashboards(
-                db, tracking_code, "conversion", event_name=event.name
+                db, tracking_code, "conversion", event_name=event.name,
+                goal_ids=analytics_service.converted_goal_ids,
             )
             return RECORDED, "Recorded custom event and goal conversion"
         return RECORDED, "Recorded custom event"

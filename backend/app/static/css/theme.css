@@ -1401,6 +1401,16 @@ code, pre, kbd, .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono
 }
 .goal-worth b { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
 .goal-worth:not([style*="display: none"]) + .goal-revenue { margin-top: .3rem; padding-top: 0; border-top: 0; }
+/* The properties a goal asks of its event, under the event's name. */
+.goal-props {
+    margin-top: .2rem;
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .75rem;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 /* The foot of a goal card: when it was added, and the way to the visitors
    who reached it. */
 .goal-foot {

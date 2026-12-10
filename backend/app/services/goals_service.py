@@ -74,6 +74,70 @@ def normalise_goal_value(value, currency) -> Tuple[Optional[float], Optional[str
     return value, currency
 
 
+#: How many properties one goal may require of its event.
+MAX_EVENT_PROPERTIES = 5
+
+
+def property_text(value) -> str:
+    """An event property as the text a goal compares it with.
+
+    A goal's form takes text, and the tracker sends whatever JSON the site
+    wrote: "pro", 5, 5.0, true. So both sides are compared as text, with a
+    boolean spelled the way JSON spells it and a whole float without its
+    ".0", so that a goal on "5" matches 5 and 5.0 alike.
+    """
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    if value is None:
+        return "null"
+    return str(value)
+
+
+def normalise_event_properties(value) -> Optional[Dict[str, str]]:
+    """The properties a goal requires, as stored: {"plan": "pro"}, or None.
+
+    Keys and values are trimmed; values become text (property_text). An
+    empty object is no requirement. Raises ValueError with a sentence for
+    the form.
+    """
+    if not value:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError("Properties are pairs of a name and a value")
+    kept: Dict[str, str] = {}
+    for key, raw in value.items():
+        key = str(key).strip()
+        if not key:
+            raise ValueError("A property needs a name")
+        if len(key) > 100:
+            raise ValueError("A property name is at most 100 characters")
+        if isinstance(raw, (dict, list)):
+            raise ValueError(f"The value of {key[:40]} is one value, not a list or an object")
+        text_value = property_text(raw).strip() if not isinstance(raw, str) else raw.strip()
+        if not text_value:
+            raise ValueError(f"Give {key[:40]} a value")
+        if len(text_value) > 500:
+            raise ValueError(f"The value of {key[:40]} is at most 500 characters")
+        kept[key] = text_value
+    if len(kept) > MAX_EVENT_PROPERTIES:
+        raise ValueError(f"A goal requires at most {MAX_EVENT_PROPERTIES} properties")
+    return kept
+
+
+def event_matches(required: Optional[Dict[str, str]], properties: Optional[Dict]) -> bool:
+    """Whether an event's properties carry every pair a goal requires."""
+    if not required:
+        return True
+    if not isinstance(properties, dict):
+        return False
+    return all(
+        key in properties and property_text(properties[key]) == wanted
+        for key, wanted in required.items()
+    )
+
+
 def goal_worth(goal, conversions: int) -> Optional[float]:
     """Conversions times the goal's value, or None for a goal without one."""
     if goal.value is None:
@@ -306,6 +370,8 @@ class GoalsService:
 
     def __init__(self, db: Session):
         self.db = db
+        #: The goals the last record_goal_conversion converted.
+        self.converted_goal_ids: List[int] = []
 
     def _generate_visitor_hash(self, ip_address: str, user_agent: str, website_domain: str) -> str:
         return generate_visitor_hash(ip_address, user_agent, website_domain)
@@ -318,6 +384,7 @@ class GoalsService:
         path_pattern: Optional[str] = None,
         value: Optional[float] = None,
         currency: Optional[str] = None,
+        event_properties: Optional[Dict[str, str]] = None,
     ) -> Optional[Goal]:
         """Create a new goal for a website: an event, or a page.
 
@@ -330,12 +397,20 @@ class GoalsService:
         )
 
         try:
-            same = (
-                Goal.path_pattern == path_pattern
-                if path_pattern is not None
-                else Goal.event_name == event_name
-            )
-            existing = self.db.query(Goal).filter(Goal.website_id == website_id, same).first()
+            if path_pattern is not None:
+                existing = self.db.query(Goal).filter(
+                    Goal.website_id == website_id, Goal.path_pattern == path_pattern
+                ).first()
+            else:
+                # One event may carry several goals, each requiring other
+                # properties; the same event with the same requirement twice
+                # would count every conversion twice.
+                existing = next((
+                    g for g in self.db.query(Goal).filter(
+                        Goal.website_id == website_id, Goal.event_name == event_name
+                    )
+                    if (g.event_properties or None) == (event_properties or None)
+                ), None)
 
             if existing:
                 logger.warning(
@@ -350,6 +425,7 @@ class GoalsService:
                 path_pattern=path_pattern,
                 value=value,
                 currency=currency if value is not None else None,
+                event_properties=None if path_pattern is not None else (event_properties or None),
             )
 
             self.db.add(goal)
@@ -371,11 +447,18 @@ class GoalsService:
         ip_address: str,
         user_agent: str,
         visitor_hash: Optional[str] = None,
+        properties: Optional[Dict] = None,
     ) -> Tuple[bool, str]:
-        """Record a goal conversion event.
+        """Record a conversion for every goal on this event that it reaches.
+
+        A goal on the event's name converts when the event carries every
+        property the goal requires (event_matches); a goal requiring none
+        converts on every event of the name. The ids of the goals converted
+        are left in `converted_goal_ids` for the live dashboards.
 
         `visitor_hash`, when given, is used as it is: see record_custom_event.
         """
+        self.converted_goal_ids = []
         logger.info(f"Recording goal conversion: tracking_code={tracking_code}, event={event_name}")
 
         try:
@@ -407,26 +490,31 @@ class GoalsService:
             if visitor_hash is None:
                 visitor_hash = self._generate_visitor_hash(ip_address, user_agent, website.domain)
 
-            goal = self.db.query(Goal).filter(
+            named = self.db.query(Goal).filter(
                 Goal.website_id == website.id,
                 Goal.event_name == event_name
-            ).first()
+            ).order_by(Goal.id).all()
 
-            if not goal:
+            if not named:
                 logger.warning(f"Goal not found: event_name={event_name}")
                 return False, "Goal not found"
 
-            conversion = GoalConversion(
-                goal_id=goal.id,
-                website_id=website.id,
-                visitor_hash=visitor_hash,
-                timestamp=datetime.now(timezone.utc)
-            )
+            reached = [g for g in named if event_matches(g.event_properties, properties)]
+            if not reached:
+                return False, "No goal on this event asks for these properties"
 
-            self.db.add(conversion)
+            now = datetime.now(timezone.utc)
+            for goal in reached:
+                self.db.add(GoalConversion(
+                    goal_id=goal.id,
+                    website_id=website.id,
+                    visitor_hash=visitor_hash,
+                    timestamp=now,
+                ))
             self.db.commit()
+            self.converted_goal_ids = [g.id for g in reached]
 
-            logger.info(f"Goal conversion recorded: goal_id={goal.id}, event={event_name}")
+            logger.info(f"Goal conversion recorded: goals={self.converted_goal_ids}, event={event_name}")
             return True, "Conversion recorded"
 
         except Exception as e:
@@ -464,6 +552,7 @@ class GoalsService:
                     "name": goal.name,
                     "event_name": goal.event_name,
                     "path_pattern": goal.path_pattern,
+                    "event_properties": goal.event_properties,
                     "conversions": row["conversions"],
                     "converters": row["converters"],
                     "conversion_rate": row["rate"],

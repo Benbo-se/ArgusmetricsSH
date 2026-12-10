@@ -85,3 +85,30 @@ def test_an_event_without_a_goal_announces_nothing(client, db, website):
         except AssertionError:
             return
     raise AssertionError("a conversion was announced for an event with no goal")
+
+
+def test_a_conversion_names_only_the_goals_it_reached(client, db, website):
+    """Two goals on one event, asking for other properties (#208): the card
+    of the goal the event did not reach must not go up."""
+    ids = {}
+    for name, plan in (("Pro", "pro"), ("Free", "free")):
+        ids[name] = db.execute(
+            text(
+                "INSERT INTO goals (website_id, name, event_name, event_properties, created_at) "
+                "VALUES (:w, :n, 'purchase', CAST(:p AS jsonb), now()) RETURNING id"
+            ),
+            {"w": website["id"], "n": name, "p": f'{{"plan": "{plan}"}}'},
+        ).scalar()
+    db.commit()
+
+    with _live(client, db, website) as ws:
+        client.post(
+            "/api/v1/analytics/track-event",
+            json={"tracking_code": website["tracking_code"], "event_name": "purchase",
+                  "properties": {"plan": "free"}},
+            headers={"User-Agent": BROWSER},
+        )
+        data = _next(ws, "conversion")
+
+    assert data["goal_ids"] == [ids["Free"]]
+    assert data["goal_name"] == "Free"

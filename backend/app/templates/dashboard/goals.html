@@ -94,6 +94,7 @@
                                 <h3 class="text-lg font-semibold text-gray-900 truncate" x-text="rowName"></h3>
                                 <p class="goal-what"><span class="goal-kind" x-text="rowKind"></span>
                                     <code class="text-xs text-gray-500 font-mono" x-text="rowEventName"></code></p>
+                                <p x-show="hasProperties" class="goal-props" data-goal-props x-text="rowProperties"></p>
                             </div>
                             <div class="flex-shrink-0 flex gap-1">
                                 <button @click="edit" aria-label="Edit" title="Edit"
@@ -246,6 +247,22 @@
                                        pattern="[a-z0-9_]+"
                                        class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 font-mono">
                                 <p class="mt-1 text-xs text-gray-500">Lowercase letters, numbers, and underscores only. Used in tracking code.</p>
+                            </div>
+
+                            <!-- Properties the event must carry: one pair a
+                                 line, so the CSP build needs no row
+                                 components to edit them. -->
+                            <div class="mb-4" x-show="isEventKind">
+                                <label class="block text-sm font-medium text-gray-700 mb-2" for="goal-properties">
+                                    Only when the event has <span class="text-xs font-normal text-gray-500">optional</span>
+                                </label>
+                                <textarea id="goal-properties" rows="2"
+                                          x-model="formProperties"
+                                          placeholder="plan = pro"
+                                          spellcheck="false"
+                                          data-goal-properties
+                                          class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"></textarea>
+                                <p class="mt-1 text-xs text-gray-500">One property a line, <code>name = value</code>, up to five. The goal counts only events that carry all of them, so one event can feed several goals: <code>plan = pro</code> and <code>plan = free</code>.</p>
                             </div>
 
                             {# After the event name in the markup, though only one

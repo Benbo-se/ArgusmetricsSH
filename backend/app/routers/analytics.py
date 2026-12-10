@@ -7,7 +7,7 @@ Provides endpoints for:
 - GET /realtime/{website_id} - Get realtime statistics (authentication required)
 """
 import logging
-from typing import Optional
+from typing import List, Optional
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status, Request, Header, Cookie
 
@@ -425,6 +425,7 @@ async def _tell_debug_console(
 async def _tell_live_dashboards(
     db, tracking_code: str, kind: str, path: Optional[str] = None,
     event_name: Optional[str] = None,
+    goal_ids: Optional[List[int]] = None,
 ) -> None:
     """Tell the website's open dashboards that something was just recorded.
 
@@ -457,11 +458,17 @@ async def _tell_live_dashboards(
             # Only looked up here, with someone listening.
             from app.models.goal import Goal
 
-            goal = db.query(Goal).filter(
-                Goal.website_id == website.id, Goal.event_name == event_name
-            ).first()
+            # Which goals converted, when the caller knows: one event may
+            # carry several goals that ask for different properties, and
+            # only the ones it reached go up on the goals page.
+            converted = db.query(Goal).filter(
+                Goal.website_id == website.id,
+                Goal.id.in_(goal_ids) if goal_ids else Goal.event_name == event_name,
+            ).order_by(Goal.id).all()
             data["event_name"] = event_name
-            data["goal_name"] = goal.name if goal else event_name
+            data["goal_name"] = converted[0].name if converted else event_name
+            if goal_ids:
+                data["goal_ids"] = [g.id for g in converted]
 
         await manager.broadcast_to_website({"type": kind, "data": data}, website.id)
     except Exception as e:  # pragma: no cover - defensive by design
@@ -863,6 +870,7 @@ async def create_goal(
         path_pattern=goal_data.path_pattern,
         value=goal_data.value,
         currency=goal_data.currency,
+        event_properties=goal_data.event_properties,
     )
 
     if not goal:
@@ -871,6 +879,8 @@ async def create_goal(
             detail=(
                 "Goal on this page already exists"
                 if goal_data.path_pattern is not None
+                else "A goal on this event with these properties already exists"
+                if goal_data.event_properties
                 else "Goal with this event name already exists"
             )
         )
@@ -952,7 +962,8 @@ async def track_event(
         tracking_code=event_request.tracking_code,
         event_name=event_request.event_name,
         ip_address=client_ip,
-        user_agent=user_agent
+        user_agent=user_agent,
+        properties=properties,
     )
 
     if goal_success:
@@ -975,6 +986,7 @@ async def track_event(
         await _tell_live_dashboards(
             analytics_service.db, event_request.tracking_code, "conversion",
             event_name=event_request.event_name,
+            goal_ids=analytics_service.converted_goal_ids,
         )
 
     # Most events have no goal behind them, so "Goal not found" is only worth
@@ -1148,17 +1160,35 @@ async def update_goal(
 
     # Check if what the goal counts now conflicts with another goal
     on_page = goal_data.path_pattern is not None
+    # What the goal would require of its event after this update: the new
+    # requirement when the request names one, else the one it has.
+    if on_page:
+        properties = None
+    elif "event_properties" in goal_data.model_fields_set:
+        properties = goal_data.event_properties
+    else:
+        properties = goal.event_properties
     changed = (
         goal_data.path_pattern != goal.path_pattern
         or goal_data.event_name != goal.event_name
+        or (properties or None) != (goal.event_properties or None)
     )
     if changed:
-        existing = db.query(Goal).filter(
-            Goal.website_id == website_id,
-            Goal.path_pattern == goal_data.path_pattern if on_page
-            else Goal.event_name == goal_data.event_name,
-            Goal.id != goal_id
-        ).first()
+        if on_page:
+            existing = db.query(Goal).filter(
+                Goal.website_id == website_id,
+                Goal.path_pattern == goal_data.path_pattern,
+                Goal.id != goal_id,
+            ).first()
+        else:
+            existing = next((
+                g for g in db.query(Goal).filter(
+                    Goal.website_id == website_id,
+                    Goal.event_name == goal_data.event_name,
+                    Goal.id != goal_id,
+                )
+                if (g.event_properties or None) == (properties or None)
+            ), None)
 
         if existing:
             raise HTTPException(
@@ -1174,6 +1204,7 @@ async def update_goal(
     goal.name = goal_data.name
     goal.event_name = goal_data.event_name
     goal.path_pattern = goal_data.path_pattern
+    goal.event_properties = properties or None
     # Only when the request says something about it: a client that renames a
     # goal through this endpoint, and was written before goals had a value,
     # must not wipe the one somebody set on the goals page.
