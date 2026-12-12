@@ -232,15 +232,20 @@ class TestNothingFollowsFromALabelledPageview:
     def test_no_funnel_step(self, client, db, website, ranges, from_address):
         funnel_id = funnel(db, website)
 
+        from app.models.funnel import Funnel
+        from app.services.funnel_stats import funnel_stats
+
+        def entered():
+            db.expire_all()
+            return funnel_stats(db, db.get(Funnel, funnel_id))["total_visitors"]
+
         from_address(HOSTING)
         track(client, website, "/pricing")
-        assert count(db, "funnel_events", funnel_id=funnel_id) == 0
+        assert entered() == 0
 
         from_address(HOME)
         track(client, website, "/pricing")
-        assert count(db, "funnel_events", funnel_id=funnel_id) == 1, (
-            "the control: a visitor on the same page reaches the step"
-        )
+        assert entered() == 1, "the control: a visitor on the same page reaches the step"
 
     def test_nothing_is_charged_to_the_monthly_limit(self, client, db, website, ranges, from_address):
         before = usage(db, website)
@@ -395,7 +400,11 @@ class TestAWebsiteThatTurnedItOff:
             headers={"User-Agent": BROWSER},
         )
 
-        assert count(db, "funnel_events", funnel_id=funnel_id) == 1
+        from app.models.funnel import Funnel
+        from app.services.funnel_stats import funnel_stats
+
+        db.expire_all()
+        assert funnel_stats(db, db.get(Funnel, funnel_id))["total_visitors"] == 1
         assert count(db, "custom_events", website_id=website["id"]) == 1
         assert count(db, "goal_conversions", website_id=website["id"]) == 1
         assert db.execute(

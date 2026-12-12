@@ -2423,12 +2423,14 @@ document.addEventListener('alpine:init', () => {
         deleteOpen: false,
         deletingFunnel: null,
         funnelName: '',
+        ordered: false,
         steps: [],
         loading: false,
         error: null,
         days: 30,
 
         get formName() { return modelFor(this, 'funnelName') },
+        get formOrdered() { return modelFor(this, 'ordered') },
 
         init() {
             const el = document.getElementById('funnels-data')
@@ -2462,9 +2464,10 @@ document.addEventListener('alpine:init', () => {
 
         resetForm() {
             this.funnelName = ''
+            this.ordered = false
             this.steps = [
-                { step: 1, name: '', path: '' },
-                { step: 2, name: '', path: '' },
+                { step: 1, name: '', path: '', event: '', kind: 'page' },
+                { step: 2, name: '', path: '', event: '', kind: 'page' },
             ]
             this.error = null
         },
@@ -2520,7 +2523,8 @@ document.addEventListener('alpine:init', () => {
         },
 
         addStep() {
-            this.steps.push({ step: this.steps.length + 1, name: '', path: '' })
+            if (this.steps.length >= 10) return
+            this.steps.push({ step: this.steps.length + 1, name: '', path: '', event: '', kind: 'page' })
         },
 
         removeStepAt(index) {
@@ -2575,15 +2579,25 @@ document.addEventListener('alpine:init', () => {
                         method: 'POST',
                         credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json' },
+                        // A page step sends its path and an event step its
+                        // event's name, nothing else.
                         body: JSON.stringify({
                             name: this.funnelName,
-                            steps: this.steps,
+                            ordered: !!this.ordered,
+                            steps: this.steps.map((s) => (s.kind === 'event'
+                                ? { step: s.step, name: s.name, event: s.event.trim() }
+                                : { step: s.step, name: s.name, path: s.path.trim() })),
                         }),
                     }
                 )
                 const data = await response.json()
                 if (!response.ok) {
-                    this.error = data.detail || data.message || 'Failed to create funnel'
+                    // A refused step comes back as a validation error whose
+                    // message is a sentence written for this form.
+                    const first = Array.isArray(data.details) ? data.details[0] : null
+                    const refused = first && first.msg ? first.msg.replace(/^Value error, /, '') : null
+                    this.error = refused || (typeof data.detail === 'string' && data.detail)
+                        || data.message || 'Failed to create funnel'
                     return
                 }
                 this.funnels.unshift(data)
@@ -2633,6 +2647,21 @@ document.addEventListener('alpine:init', () => {
         get stats() { return this.funnelStats[this.funnel.id] || null },
         get name() { return this.funnel.name },
         get stepCount() { return this.funnel.steps.length },
+        get isOrdered() { return !!this.funnel.ordered },
+        // The finish rate in the period before, beside this one's.
+        get hasPrevious() {
+            return !!(this.stats && this.stats.previous && this.stats.previous.total_visitors)
+        },
+        get previousLabel() {
+            if (!this.hasPrevious) return ''
+            return `${this.stats.previous.conversion_rate.toFixed(1)}% the ${this.days} days before`
+        },
+        get previousClass() {
+            if (!this.hasPrevious || !this.stats.steps.length) return ''
+            const now = this.stats.steps[this.stats.steps.length - 1].conversion_rate
+            const before = this.stats.previous.conversion_rate
+            return now > before ? 'is-up' : (now < before ? 'is-down' : '')
+        },
         get createdAt() {
             return new Date(this.funnel.created_at).toLocaleDateString()
         },
@@ -2660,7 +2689,7 @@ document.addEventListener('alpine:init', () => {
                 return {
                     number: step.step,
                     name: step.name,
-                    path: step.path,
+                    path: step.event ? `event ${step.event}` : (step.path || step.event_name || ''),
                     visitors: here ? here.visitors.toLocaleString('en-US') : '–',
                     rate: here ? `${here.conversion_rate.toFixed(0)}%` : '',
                     pct: here ? here.conversion_rate : 0,
@@ -2692,6 +2721,16 @@ document.addEventListener('alpine:init', () => {
         get label() { return `Step ${this.step.step}` },
         get stepName() { return modelFor(this.step, 'name') },
         get stepPath() { return modelFor(this.step, 'path') },
+        get stepEvent() { return modelFor(this.step, 'event') },
+        get isPage() { return this.step.kind !== 'event' },
+        get isEvent() { return this.step.kind === 'event' },
+        get targetLabel() { return this.isEvent ? 'Event name' : 'Page' },
+        get pageClass() { return this.isPage ? 'is-on' : '' },
+        get eventClass() { return this.isEvent ? 'is-on' : '' },
+        get pagePressed() { return String(this.isPage) },
+        get eventPressed() { return String(this.isEvent) },
+        choosePage() { this.step.kind = 'page' },
+        chooseEvent() { this.step.kind = 'event' },
         remove() { this.removeStepAt(this.index) },
     }))
 

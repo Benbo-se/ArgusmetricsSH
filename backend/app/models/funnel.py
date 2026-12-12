@@ -28,9 +28,11 @@ class Funnel(Base):
     website_id = Column(Integer, ForeignKey("websites.id", ondelete="CASCADE"), nullable=False, index=True)
     name = Column(String(255), nullable=False)
 
-    # Steps stored as JSON array:
-    # [{"step": 1, "name": "Landing", "path": "/"}, {"step": 2, "name": "Product", "path": "/product"}]
+    # Steps stored as JSON array, each a page pattern or a custom event (#209):
+    # [{"step": 1, "name": "Landing", "path": "/"}, {"step": 2, "name": "Signup", "event": "signup"}]
     steps = Column(JSON, nullable=False)
+    # Whether a step counts only when reached after the step before it.
+    ordered = Column(Boolean, nullable=False, default=False, server_default="false")
 
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)

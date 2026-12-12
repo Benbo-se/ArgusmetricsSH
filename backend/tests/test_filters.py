@@ -417,7 +417,7 @@ class TestReportsThatAreNotPageviews:
         )
         assert summary["total_events"] == 0
 
-    def test_a_funnel_is_the_one_the_filtered_visitors_walked(self, db, website):
+    def test_a_funnel_is_the_one_the_filtered_visitors_walked(self, db, website, view):
         funnel = Funnel(
             website_id=website["id"], name="Checkout", is_active=True,
             steps=[{"step": 1, "name": "Pricing", "path": "/pricing"},
@@ -425,15 +425,9 @@ class TestReportsThatAreNotPageviews:
         )
         db.add(funnel)
         db.commit()
-        for visitor, step in (("swede", 1), ("swede", 2), ("norwegian", 1)):
-            db.execute(
-                text(
-                    'INSERT INTO funnel_events (funnel_id, visitor_id, step_number, step_name, path, "timestamp", completed) '
-                    "VALUES (:f, :v, :s, 'x', '/', :t, false)"
-                ),
-                {"f": funnel.id, "v": visitor, "s": step, "t": ANCHOR},
-            )
-        db.commit()
+        view(visitor="swede", path="/pricing", country="SE")
+        view(visitor="swede", seconds=60, path="/signup", country="SE")
+        view(visitor="norwegian", path="/pricing", country="NO")
         now = ANCHOR + timedelta(hours=1)
 
         def counts(**filters):
@@ -442,7 +436,7 @@ class TestReportsThatAreNotPageviews:
 
         assert counts() == [2, 1]
         assert counts(country="NO") == [1, 0]
-        assert counts(page__contains="pric") == [1, 1]
+        assert counts(page__contains="sign") == [1, 1]
 
     def test_revenue_is_the_filtered_visitors_revenue(self, db, website):
         for visitor, order, amount in (("swede", "t1", 100), ("norwegian", "t2", 40)):
@@ -681,18 +675,11 @@ class TestTheJsonApi:
     def test_funnel_and_revenue_take_them_too(self, owner_client, db, website, traffic):
         funnel = Funnel(
             website_id=website["id"], name="F", is_active=True,
-            steps=[{"step": 1, "name": "Blog", "path": "/blog"}],
+            steps=[{"step": 1, "name": "Blog", "path": "/blog/*"}],
         )
         db.add(funnel)
         db.commit()
         for visitor in ("a", "c"):
-            db.execute(
-                text(
-                    'INSERT INTO funnel_events (funnel_id, visitor_id, step_number, step_name, path, "timestamp", completed) '
-                    "VALUES (:f, :v, 1, 'x', '/', now() - interval '30 minutes', false)"
-                ),
-                {"f": funnel.id, "v": visitor},
-            )
             db.execute(
                 text(
                     "INSERT INTO ecommerce_events (website_id, event_type, event_name, "
@@ -705,9 +692,11 @@ class TestTheJsonApi:
             )
         db.commit()
 
+        # The two blog readers are in the funnel; the filter picks among them.
         stats = f"/api/v1/funnels/{funnel.id}/stats"
         assert owner_client.get(stats).json()["total_visitors"] == 2
-        assert owner_client.get(stats + "?country=SE").json()["total_visitors"] == 1
+        assert owner_client.get(stats + "?country=NO").json()["total_visitors"] == 0
+        assert owner_client.get(stats + "?page__contains=first").json()["total_visitors"] == 1
 
         revenue = f"/api/v1/revenue/{website['id']}"
         assert float(owner_client.get(revenue + "?currency=SEK").json()["total_revenue"]) == 100

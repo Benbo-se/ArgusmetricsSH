@@ -1,22 +1,40 @@
 """
 Funnel schemas for request/response validation.
 """
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from typing import List, Optional
 from datetime import datetime
 
 
 class FunnelStep(BaseModel):
-    """Schema for a single funnel step."""
+    """One step: a page, where * stands for anything, or a custom event (#209)."""
     step: int = Field(..., ge=1, description="Step number (1, 2, 3, ...)")
     name: str = Field(..., min_length=1, max_length=255, description="Step name")
-    path: str = Field(..., min_length=1, max_length=2000, description="URL path to match")
+    path: Optional[str] = Field(None, max_length=500, description="The page, e.g. /pricing or /order/*/done")
+    event: Optional[str] = Field(None, max_length=255, description="A custom event's name, e.g. signup")
+
+    @model_validator(mode="after")
+    def _a_page_or_an_event(self):
+        from app.services.goals_service import normalise_path_pattern
+
+        path = (self.path or "").strip() or None
+        event = (self.event or "").strip() or None
+        if (path is None) == (event is None):
+            raise ValueError(f"Step {self.step} is a page or an event: give one of them")
+        if path is not None:
+            path = normalise_path_pattern(path)
+        if path != self.path:
+            self.path = path
+        if event != self.event:
+            self.event = event
+        return self
 
 
 class CreateFunnelRequest(BaseModel):
     """Request schema for creating a funnel."""
     name: str = Field(..., min_length=1, max_length=255, description="Funnel name")
-    steps: List[FunnelStep] = Field(..., min_items=2, description="Funnel steps (minimum 2)")
+    steps: List[FunnelStep] = Field(..., min_length=2, max_length=10, description="Funnel steps, 2 to 10")
+    ordered: bool = Field(False, description="Count a step only when reached after the step before it")
 
     class Config:
         json_schema_extra = {
@@ -40,6 +58,7 @@ class FunnelResponse(BaseModel):
     steps: List[dict]
     created_at: datetime
     is_active: bool
+    ordered: bool = False
 
     class Config:
         from_attributes = True
@@ -50,6 +69,8 @@ class FunnelStatsResponse(BaseModel):
     funnel_id: int
     funnel_name: str
     total_visitors: int
+    ordered: bool = False
+    previous: Optional[dict] = None  # the same counts for the period before
     steps: List[dict]  # [{"step": 1, "name": "Landing", "visitors": 100, "conversion_rate": 100}, ...]
 
     class Config:
