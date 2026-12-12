@@ -21,15 +21,20 @@
     <!-- JSON island: |tojson doesn't escape double quotes, so it must never
          sit inside a double-quoted attribute (attribute-breakout XSS). -->
     <script type="application/json" id="goals-data">{{ goals | tojson }}</script>
-    <div x-data="liveConversions" data-website-id="{{ website.id }}" hidden></div>
-    <div x-data="goalsPage">
+    {# Conversions arriving now are added to the cards only when the cards
+       count everybody up to this moment: see counts_live in the route. #}
+    {% if counts_live %}<div x-data="liveConversions" data-website-id="{{ website.id }}" hidden></div>{% endif %}
+    <div x-data="goalsPage" data-value-currency="{{ value_currency }}"
+         data-page-query="{{ range_query }}{{ ('&' ~ filter_query) if filter_query }}">
 
         <!-- Header -->
         <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
                 <h1 class="text-3xl font-bold text-gray-900">Goals</h1>
-                <p class="mt-2 text-gray-600">
-                    {{ website.name }}: the last 30 days, out of {{ goal_visitors | format_number }} visitors
+                <p class="mt-2 text-gray-600" data-goal-basis>
+                    {{ website.name }}: {{ range_label | lower if selected_range != 'custom' else range_label }},
+                    out of {{ goal_visitors | format_number }}
+                    {{ 'matching ' if filters }}visitor{{ '' if goal_visitors == 1 else 's' }}
                 </p>
             </div>
             <button @click="openCreate"
@@ -37,6 +42,43 @@
                 Create New Goal
             </button>
         </div>
+
+        <!-- The period and the filters the cards below are counted over. The
+             same two the analytics page has, and a link from there brings
+             them along. Links and a plain form: nothing here needs script,
+             the page is loaded again with another address. -->
+        {% set carried = ('&' ~ filter_query) if filter_query else '' %}
+        <div class="dash-toolbar" role="toolbar" aria-label="Period">
+            <div class="seg" role="group" aria-label="Quick ranges">
+                {% for value, label in [('today', 'Today'), ('7d', '7D'), ('30d', '30D'), ('90d', '90D'), ('mtd', 'Month'), ('365d', '12M')] %}
+                <a href="?range={{ value }}{{ carried }}"{% if selected_range == value %} aria-current="true"{% endif %}>{{ label }}</a>
+                {% endfor %}
+            </div>
+            <form method="get" class="flex items-center gap-2" aria-label="Custom range">
+                <input type="hidden" name="range" value="custom">
+                {% for key, value in filters.query_items() %}
+                <input type="hidden" name="{{ key }}" value="{{ value }}">
+                {% endfor %}
+                <input type="date" name="start_date" value="{{ range_start }}" max="{{ site_today }}" aria-label="First day"
+                       class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                <span class="text-sm text-gray-500">to</span>
+                <input type="date" name="end_date" value="{{ range_end }}" max="{{ site_today }}" aria-label="Last day"
+                       class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                <button type="submit" class="tool-btn">Apply</button>
+            </form>
+            <a href="/dashboard/website/{{ website.id }}?{{ range_query }}{{ carried }}"
+               class="tool-btn tool-end" title="The analytics page, over the same period and filters">
+                {{ 'Change filters' if filters else 'Filter' }} on the analytics page
+            </a>
+        </div>
+
+        {% if filters %}
+        {% include 'dashboard/_filter_chips.html' %}
+        <p class="mb-6 text-xs text-gray-500">
+            A goal has no campaign or country of its own. A filter here means the visitors who
+            have a matching pageview in the period: the conversions and the lines are theirs.
+        </p>
+        {% endif %}
 
         <!-- One card per goal. Conversions and the line come from the server
              (site_activity.goal_activity) and the count goes up live as
@@ -50,7 +92,9 @@
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
                                 <h3 class="text-lg font-semibold text-gray-900 truncate" x-text="rowName"></h3>
-                                <code class="text-xs text-gray-500 font-mono" x-text="rowEventName"></code>
+                                <p class="goal-what"><span class="goal-kind" x-text="rowKind"></span>
+                                    <code class="text-xs text-gray-500 font-mono" x-text="rowEventName"></code></p>
+                                <p x-show="hasProperties" class="goal-props" data-goal-props x-text="rowProperties"></p>
                             </div>
                             <div class="flex-shrink-0 flex gap-1">
                                 <button @click="edit" aria-label="Edit" title="Edit"
@@ -82,7 +126,23 @@
                             <line x-show="hasNoSpark" class="site-spark-empty" x1="0" y1="35" x2="140" y2="35"/>
                         </svg>
 
-                        <p class="mt-3 text-xs text-gray-500">Added <span x-text="rowCreatedAt"></span></p>
+                        <p x-show="hasWorth" class="goal-worth" data-goal-worth
+                           title="Conversions in the period times the value set on this goal">
+                            <b x-text="rowWorth"></b> <span x-text="rowEach"></span>
+                        </p>
+
+                        <p x-show="hasTarget" class="goal-target" data-goal-target x-text="rowTarget"></p>
+
+                        <p x-show="hasRevenue" class="goal-revenue" data-goal-revenue
+                           title="Orders in the period by the visitors who reached this goal, net of refunds. A visitor who reached two goals is in both.">
+                            <b x-text="rowRevenue"></b> <span x-text="rowOrders"></span>
+                        </p>
+
+                        <p class="goal-foot">
+                            <span>Added <span x-text="rowCreatedAt"></span></span>
+                            <a :href="visitsHref" data-goal-visits
+                               title="The analytics page over this period, showing only the visitors who reached this goal">Their visits &rarr;</a>
+                        </p>
                     </div>
                 </template>
             </div>
@@ -132,7 +192,7 @@
 
                 <!-- Modal panel -->
                 <div class="relative inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
-                    <form @submit.prevent="saveGoal">
+                    <form @submit.prevent="saveGoal" data-goal-form>
                         <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
                             <h3 class="text-lg font-medium text-gray-900 mb-4" x-text="modalTitle"></h3>
 
@@ -156,8 +216,27 @@
                                 <p class="mt-1 text-xs text-gray-500">A human-readable name for this goal</p>
                             </div>
 
-                            <!-- Event Name -->
+                            <!-- What counts. Two buttons, not radio inputs:
+                                 x-model on a radio group needs a value
+                                 expression the CSP build cannot read. -->
                             <div class="mb-4">
+                                <span class="block text-sm font-medium text-gray-700 mb-2" id="goal-kind-label">Counts when</span>
+                                <div class="goal-kinds" role="group" aria-labelledby="goal-kind-label">
+                                    <button type="button" @click="chooseEvent" :class="eventKindClass"
+                                            :aria-pressed="eventKindPressed" data-goal-kind="event">
+                                        <b>An event is sent</b>
+                                        <span>A click or a submit, one line of code</span>
+                                    </button>
+                                    <button type="button" @click="choosePage" :class="pageKindClass"
+                                            :aria-pressed="pageKindPressed" data-goal-kind="page">
+                                        <b>A page is visited</b>
+                                        <span>A thank-you page, no code</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Event Name -->
+                            <div class="mb-4" x-show="isEventKind">
                                 <label class="block text-sm font-medium text-gray-700 mb-2">
                                     Event Name <span class="text-red-500">*</span>
                                 </label>
@@ -165,11 +244,85 @@
                                        x-model="formEventName"
                                        @focus="selectSuggestion"
                                        @input="eventNameTyped"
-                                       required
+                                       :required="isEventKind"
                                        placeholder="e.g., newsletter_signup"
                                        pattern="[a-z0-9_]+"
                                        class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 font-mono">
                                 <p class="mt-1 text-xs text-gray-500">Lowercase letters, numbers, and underscores only. Used in tracking code.</p>
+                            </div>
+
+                            <!-- Properties the event must carry: one pair a
+                                 line, so the CSP build needs no row
+                                 components to edit them. -->
+                            <div class="mb-4" x-show="isEventKind">
+                                <label class="block text-sm font-medium text-gray-700 mb-2" for="goal-properties">
+                                    Only when the event has <span class="text-xs font-normal text-gray-500">optional</span>
+                                </label>
+                                <textarea id="goal-properties" rows="2"
+                                          x-model="formProperties"
+                                          placeholder="plan = pro"
+                                          spellcheck="false"
+                                          data-goal-properties
+                                          class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"></textarea>
+                                <p class="mt-1 text-xs text-gray-500">One property a line, <code>name = value</code>, up to five. The goal counts only events that carry all of them, so one event can feed several goals: <code>plan = pro</code> and <code>plan = free</code>.</p>
+                            </div>
+
+                            {# After the event name in the markup, though only one
+                               of the two shows: the e2e tests, and anything else
+                               counting fields, find the event name second. #}
+                            <!-- Page -->
+                            <div class="mb-4" x-show="isPageKind">
+                                <label class="block text-sm font-medium text-gray-700 mb-2" for="goal-page">
+                                    Page <span class="text-red-500">*</span>
+                                </label>
+                                <input type="text" id="goal-page"
+                                       x-model="formPagePath"
+                                       :required="isPageKind"
+                                       placeholder="/thanks"
+                                       data-goal-page
+                                       class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 font-mono">
+                                <p class="mt-1 text-xs text-gray-500">The path, without the domain or anything after a question mark. A star stands for anything: <code>/order/*/done</code>, <code>/thanks*</code>. Counted from now on.</p>
+                            </div>
+
+                            <!-- Value: optional, for a site with no orders
+                                 to measure a goal by. -->
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium text-gray-700 mb-2" for="goal-value">
+                                    Value per conversion <span class="text-xs font-normal text-gray-500">optional</span>
+                                </label>
+                                <div class="goal-value-fields">
+                                    <input type="number" id="goal-value"
+                                           x-model="formValue"
+                                           min="0.01" step="0.01" inputmode="decimal"
+                                           placeholder="e.g., 500"
+                                           data-goal-value
+                                           class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 tabular-nums">
+                                    <input type="text"
+                                           x-model="formCurrency"
+                                           :required="hasValueTyped"
+                                           maxlength="3" autocapitalize="characters" spellcheck="false"
+                                           placeholder="SEK" aria-label="Currency"
+                                           data-goal-currency
+                                           class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 font-mono uppercase">
+                                </div>
+                                <p class="mt-1 text-xs text-gray-500">What one lead, booking or signup is worth to you. The card then shows conversions times this. Applies to the whole history, and can be changed any time.</p>
+                            </div>
+
+                            <!-- Daily target: an alert when it is reached. -->
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium text-gray-700 mb-2" for="goal-target">
+                                    Tell me when it reaches <span class="text-xs font-normal text-gray-500">optional</span>
+                                </label>
+                                <div class="goal-target-field">
+                                    <input type="number" id="goal-target"
+                                           x-model="formDailyTarget"
+                                           min="1" step="1" inputmode="numeric"
+                                           placeholder="e.g., 50"
+                                           data-goal-target-input
+                                           class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 tabular-nums">
+                                    <span class="text-sm text-gray-600">conversions in a day</span>
+                                </div>
+                                <p class="mt-1 text-xs text-gray-500">Once a day, by mail to the site's owner and to the alert webhook if there is one. Checked every hour, and a day is a day in the site's time zone.</p>
                             </div>
                         </div>
 
@@ -247,7 +400,10 @@
         <summary class="text-lg font-semibold text-gray-900 cursor-pointer">How to track goals</summary>
         <div class="mt-4">
         <p class="text-sm text-gray-600 mb-4">
-            To track goal conversions, add this JavaScript code to your website where the conversion happens (e.g., on button click, form submission):
+            A goal on a page needs nothing more: choose "A page is visited", give the path of the page people land on afterwards, and every visit to it counts from then on.
+        </p>
+        <p class="text-sm text-gray-600 mb-4">
+            For a goal on an event, add this JavaScript code to your website where the conversion happens (e.g., on button click, form submission):
         </p>
 
         <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">

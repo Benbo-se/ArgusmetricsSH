@@ -32,9 +32,279 @@
 
                     <div class="space-y-12">
 
-                        <!-- September 2026 -->
+                        <!-- December 2026 -->
                         <div class="sm:pl-16 relative">
                             <div class="hidden sm:flex absolute left-0 top-1 w-12 h-12 rounded-full bg-blue-600 items-center justify-center shadow-sm">
+                                <i class="fas fa-server text-white text-sm"></i>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-3 mb-4">
+                                <span class="text-xl font-bold text-gray-900">Past the tracking script</span>
+                                <span class="text-sm text-gray-400 font-medium">December 2026</span>
+                            </div>
+                            <div class="bg-white rounded-xl border border-gray-100 p-6 space-y-4">
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">All of your data, every kind</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">The raw export stopped at the 10,000 latest pageviews. It now streams every row of a period, and has custom events, goal conversions and shop events beside the pageviews, as CSV or JSON, from Settings or the API.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">The last half hour, minute by minute</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">Above the live visitors, a bar for every minute of the last half hour, and the number of pageviews in it. The realtime API returns the same series.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Alerts on goals</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">A goal that converts every day and goes a whole day without is reported, by mail and to the alert webhook: the traffic can look normal while the checkout is broken. And a goal can have a daily target, with an alert the first hour it is reached.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Goals and revenue in the report mail, to several people</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">The weekly or monthly mail now says what the period earned: net revenue and orders, and each goal's conversions and worth, each against the period before. A site without a shop or goals gets the mail it always did. And a report can go to up to five people, each mailed on their own.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Goals on an event's properties</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">A goal on an event can ask for some of its properties, so "purchase where plan is pro" and "purchase where plan is free" are two goals on one event, each counting only its own.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">A goal as a filter</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">Click a goal and the whole analytics page shows only the visitors who reached it: their sources, their pages, their devices. Or the ones who did not. From the Goals card, the Filter dialog, or the goal's own card.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">A value per goal</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">Say what a lead or a booking is worth, and the goal card shows conversions times that value. For the sites with no orders to measure a goal by. The goal statistics in the API no longer fail on a goal that counts a page.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Events from your own server</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">An event API takes purchases, signups and pageviews from your backend, up to a hundred in a request. Pass the visitor's address and browser along and the event lands on the same visitor as that person's pageviews, so a campaign filter finds the orders it led to. Neither is stored. See <a href="/docs/#server-events" class="text-blue-600 hover:text-blue-700 underline">the docs</a>.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">API tokens in the website settings</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">Create, list and delete tokens where the documentation always said you could. A token either reads statistics or sends events, never both, and is shown once.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Engaged visitors</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">The script reports when someone actually touches the page, and the visitors tile shows how many did. Click the line to see only them. The anomaly panel says so when visitors multiply without doing anything.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">A campaign report</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">One row per source, medium and campaign: visitors, how many of them were engaged, conversions, orders and revenue. It answers which link paid for itself, for any site that tags its links.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Goals on a page, with no code</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">A goal can be a visit to a page, such as <code>/thanks</code> or <code>/order/*/done</code>, where it used to need an event sent from the site. See <a href="/docs/#goals" class="text-blue-600 hover:text-blue-700 underline">the docs</a>.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-green-50 text-green-700 border-green-100 text-xs font-semibold px-2 py-0.5 rounded border">Improved</span>
+                                        <span class="font-semibold text-gray-900 text-sm">What a goal is worth</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">On a site that records orders, each goal card shows what the visitors who reached it went on to spend.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Every row of a report</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">The lists stop at ten rows. Each now leads to the report in full, with visitors beside the pageviews, a search, pages of fifty and a CSV download. Campaign content and term have a report of their own.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Blocking rules per website</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">Leave out your own office, a spam referrer, a country, a page or the staging host. Each rule shows how much it has turned away, and your own address is one click from the list.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-green-50 text-green-700 border-green-100 text-xs font-semibold px-2 py-0.5 rounded border">Fixed</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Headline numbers read true while they count up</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">The numbers at the top of a dashboard count up when the page opens. Anything that read the page in that moment, a screen reader or a script, got the count instead of the number. The text is now the real figure throughout.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">An alert when traffic stops, and alerts to a webhook</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">An hour with no pageviews, at a time of day that always has some, is how you find out the tracking script fell off the site. Alerts can also be posted to a webhook, a chat channel's or your own, with a test button to see it arrive.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- November 2026 -->
+                        <div class="sm:pl-16 relative">
+                            <div class="hidden sm:flex absolute left-0 top-1 w-12 h-12 rounded-full bg-gray-400 items-center justify-center shadow-sm">
+                                <i class="fas fa-chart-line text-white text-sm"></i>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-3 mb-4">
+                                <span class="text-xl font-bold text-gray-900">Sharper numbers, and a face of its own</span>
+                                <span class="text-sm text-gray-400 font-medium">November 2026</span>
+                            </div>
+                            <div class="bg-white rounded-xl border border-gray-100 p-6 space-y-4">
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">AI assistants over MCP</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">An assistant that speaks the Model Context Protocol can read a website's statistics with a read-only API token. Off until you turn it on. See <a href="/docs/#mcp" class="text-blue-600 hover:text-blue-700 underline">the docs</a>.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Hosting traffic kept out of the statistics</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">Pageviews from hosting providers' networks are labelled as they arrive and left out of the count, with a switch per website for sites whose real visitors come from there.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Any date range, by day or by hour</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">Pick your own range, today or yesterday, see a day hour by hour, and compare with the previous period or the same period last year.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">A time zone per website</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">A day is a day where the site is, in the graph, the reports and the email summaries.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">More dimensions, and a filter on any of them</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">Operating system and browser versions, language, hostname and screen size, and filters on any dimension with is, is not, contains and does not contain.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Notes on the timeline</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">Mark the day the newsletter went out or the release shipped, and see it on the graph.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Two-factor sign-in</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">TOTP with recovery codes.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-green-50 text-green-700 border-green-100 text-xs font-semibold px-2 py-0.5 rounded border">Improved</span>
+                                        <span class="font-semibold text-gray-900 text-sm">A smaller, more careful script</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">It starts once however many times it is pasted, paths can be excluded, tokens in a path are masked before anything is sent, and scroll depth is right in single-page apps.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-green-50 text-green-700 border-green-100 text-xs font-semibold px-2 py-0.5 rounded border">Improved</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Its own identity</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">The home page, the app, the public dashboard and all seven emails were redrawn in one visual language.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-yellow-50 text-yellow-700 border-yellow-100 text-xs font-semibold px-2 py-0.5 rounded border">Fixed</span>
+                                        <span class="font-semibold text-gray-900 text-sm">A long list of numbers that were slightly wrong</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">Visits built from every pageview, entry and exit pages per visit, pages counted without their query string, refunds and currencies in revenue, CSV export, and query errors that used to show as zeroes.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- October 2026 -->
+                        <div class="sm:pl-16 relative">
+                            <div class="hidden sm:flex absolute left-0 top-1 w-12 h-12 rounded-full bg-gray-400 items-center justify-center shadow-sm">
+                                <i class="fas fa-table-columns text-white text-sm"></i>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-3 mb-4">
+                                <span class="text-xl font-bold text-gray-900">The dashboard, rebuilt</span>
+                                <span class="text-sm text-gray-400 font-medium">October 2026</span>
+                            </div>
+                            <div class="bg-white rounded-xl border border-gray-100 p-6 space-y-4">
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-green-50 text-green-700 border-green-100 text-xs font-semibold px-2 py-0.5 rounded border">Improved</span>
+                                        <span class="font-semibold text-gray-900 text-sm">An overview that answers the question</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">Four tabbed cards instead of fifteen, numbers that count up, a goals page that shows how the goals are doing, funnels drawn on their cards, and a website list that says how each site is going.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">A first-visit guide and a real debug console</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">A new website shows a guide that notices its first visit, and the debug console shows live traffic and what happened to each request.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Crawlers that run JavaScript are stopped</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">In the script and at every endpoint, and Do Not Track is honoured by all of them.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">A data map, and deletion on request</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">What personal data an instance holds, where and for how long, written down, with visitor addresses and tokens kept out of the logs. See <a href="/data" class="text-blue-600 hover:text-blue-700 underline">Privacy by design</a>.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border-blue-100 text-xs font-semibold px-2 py-0.5 rounded border">New</span>
+                                        <span class="font-semibold text-gray-900 text-sm">Invite someone to an account of their own</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">While registration is closed, from the admin page.</p>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="inline-flex items-center gap-1 bg-green-50 text-green-700 border-green-100 text-xs font-semibold px-2 py-0.5 rounded border">Improved</span>
+                                        <span class="font-semibold text-gray-900 text-sm">The site shows how it works</span>
+                                    </div>
+                                    <p class="text-gray-500 text-sm">Animations of what the script and the server actually do, measured script sizes, and this site's own statistics, public.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- September 2026 -->
+                        <div class="sm:pl-16 relative">
+                            <div class="hidden sm:flex absolute left-0 top-1 w-12 h-12 rounded-full bg-gray-400 items-center justify-center shadow-sm">
                                 <i class="fas fa-shield-alt text-white text-sm"></i>
                             </div>
                             <div class="flex flex-wrap items-center gap-3 mb-4">

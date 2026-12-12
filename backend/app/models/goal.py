@@ -3,8 +3,9 @@ Goal model for tracking custom conversion events.
 
 Goals allow users to track specific events like signups, purchases, downloads, etc.
 """
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Index
+from sqlalchemy import CheckConstraint, Column, Date, Integer, String, DateTime, ForeignKey, Index, Numeric
 from sqlalchemy.sql import func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -17,7 +18,10 @@ class Goal(Base):
         id: Primary key
         website_id: Foreign key to website
         name: Human-readable goal name (e.g., "Newsletter Signup")
-        event_name: Event identifier used in tracking (e.g., "newsletter_signup")
+        event_name: Event identifier used in tracking (e.g., "newsletter_signup"),
+            for a goal that counts an event
+        path_pattern: The page that counts (e.g., "/thanks", "/order/*/done"),
+            for a goal that counts a pageview. A goal has one or the other.
         created_at: When the goal was created
     """
 
@@ -26,7 +30,23 @@ class Goal(Base):
     id = Column(Integer, primary_key=True)
     website_id = Column(Integer, ForeignKey("websites.id", ondelete="CASCADE"), nullable=False, index=True)
     name = Column(String(255), nullable=False)
-    event_name = Column(String(255), nullable=False)
+    event_name = Column(String(255), nullable=True)
+    path_pattern = Column(String(500), nullable=True)
+    # For a goal on an event: the properties the event must carry, as an
+    # object of strings ({"plan": "pro"}). NULL converts on any event of
+    # the name. See goals_service.event_matches.
+    event_properties = Column(JSONB, nullable=True)
+    # What one conversion is worth to the owner, for a site with no orders to
+    # measure it by. Both or neither (goals_value_with_currency).
+    value = Column(Numeric(12, 2), nullable=True)
+    currency = Column(String(3), nullable=True)
+    # Conversions in one day, in the website's time zone, that the owner
+    # wants to hear about (#217). NULL for none. The alert goes once a day,
+    # and target_alerted_on is the local date it last went.
+    daily_target = Column(Integer, nullable=True)
+    target_alerted_on = Column(Date, nullable=True)
+    # When this goal was last reported as having stopped converting.
+    quiet_alerted_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships
@@ -35,6 +55,18 @@ class Goal(Base):
     # Composite index for quick lookups
     __table_args__ = (
         Index('idx_goals_website_event', 'website_id', 'event_name'),
+        CheckConstraint(
+            '(event_name IS NOT NULL) <> (path_pattern IS NOT NULL)',
+            name='goals_event_or_path',
+        ),
+        CheckConstraint(
+            '(value IS NULL) = (currency IS NULL) AND (value IS NULL OR value > 0)',
+            name='goals_value_with_currency',
+        ),
+        CheckConstraint(
+            'daily_target IS NULL OR daily_target > 0',
+            name='goals_daily_target_positive',
+        ),
     )
 
     def __repr__(self) -> str:

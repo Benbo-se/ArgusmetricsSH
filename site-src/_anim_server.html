@@ -1,0 +1,61 @@
+{#- Scene: an order that only the server knows about. The request and the
+    answer are what POST /api/v1/analytics/events takes and returns
+    (routers/server_events.py). The address and user agent the server passes
+    along go through the same reduction as the script's own requests
+    (generate_visitor_hash), which is why the order lands on the visitor the
+    pageviews already belong to. The hash shown is illustrative. -#}
+<div class="an-wrap" data-loop="18" data-still="13">
+  <div class="an-canvas" role="img" aria-label="Animation: a payment is confirmed on the shop's server. The server sends the purchase to Argusmetrics with the visitor's address and browser. They are turned into today's visitor hash and discarded, the purchase is stored on the same visitor as the pageviews from the ad campaign, and the campaign's revenue goes from 2,443 to 2,792 kronor.">
+
+    <div class="an-card sv-srv">
+      <div class="an-head"><span class="an-dots"></span><span>Your server</span><span class="an-pill an-pop sv-paid" data-t="1">Paid</span></div>
+      <div class="body">
+        <div class="sv-line"><span>Order</span><b class="an-mono">order-1042</b></div>
+        <div class="sv-line"><span>Total</span><b>349 kr</b></div>
+        <div class="sv-line an-hide-m"><span>Placed from</span><b class="an-mono">94.191.136.27 · iPhone Safari</b></div>
+      </div>
+    </div>
+
+    <div class="an-card sv-req">
+      <div class="an-head"><span class="an-mono">POST /api/v1/analytics/events</span><span class="an-pill an-fade sv-200" data-t="6">200</span></div>
+      <div class="lines an-mono">
+        <div data-t="2" class="an-fade"><span class="c">Authorization: Bearer</span> <span data-type="2.1,.7">a token that can only write</span></div>
+        <div data-t="3" class="an-fade">{ <span class="k">"type"</span>: "ecommerce",</div>
+        <div data-t="3.3" class="an-fade">&nbsp;&nbsp;<span class="k">"event_type"</span>: "purchase",</div>
+        <div data-t="3.6" class="an-fade">&nbsp;&nbsp;<span class="k">"transaction_id"</span>: "order-1042",</div>
+        <div data-t="3.9" class="an-fade">&nbsp;&nbsp;<span class="k">"revenue"</span>: 349, <span class="k">"currency"</span>: "SEK",</div>
+        <div data-t="4.3" class="an-fade">&nbsp;&nbsp;<span class="k">"ip"</span>: <span class="v">"94.191.136.27"</span>,</div>
+        <div data-t="4.6" class="an-fade">&nbsp;&nbsp;<span class="k">"user_agent"</span>: <span class="v">"Mozilla/5.0 (iPhone…"</span> }</div>
+        <div data-t="6" class="an-fade an-hide-m"><span class="t">←</span>{ "recorded": <span class="ok">1</span>, "skipped": 0, "refused": 0 }</div>
+      </div>
+    </div>
+
+    <div class="an-card sv-hash">
+      <h5>The same reduction as the script</h5>
+      <div class="sv-mix an-mono">
+        <span class="an-fade" data-t="6.6"><span class="sv-strike">94.191.136.27</span> 94.191.136.0</span>
+        <span class="an-fade" data-t="6.9">iPhone Safari</span>
+        <span class="an-fade" data-t="7.2">today's salt</span>
+      </div>
+      <div class="sv-out an-mono"><span data-type="7.6,1">sha256 → 9f3c2a71…d84be1a7</span></div>
+      <div class="sv-gone an-fade" data-t="9">Address and user agent: <b>discarded</b></div>
+    </div>
+
+    <div class="an-card sv-rows">
+      <div class="an-head"><span>What is stored</span><span class="an-muted" style="margin-left:auto;font-weight:500">visitor 9f3c…e1a7</span></div>
+      <table class="an-mono">
+        <tr><td>14:02</td><td>pageview</td><td>/menu</td><td class="camp">spring_menu</td></tr>
+        <tr class="an-hide-m"><td>14:06</td><td>pageview</td><td>/checkout</td><td></td></tr>
+        <tr class="hot an-fade" data-t="10.2"><td>14:09</td><td>purchase</td><td>349 kr</td><td class="src">from your server</td></tr>
+      </table>
+      <div class="sv-rev">
+        <span>Revenue <i>campaign is spring_menu</i></span>
+        <b><span data-count="11.4,.9,2443,2792">2,792</span> kr</b>
+      </div>
+    </div>
+
+    <div class="an-cap" data-t=".4,6.3">The payment is only certain on your server</div>
+    <div class="an-cap" data-t="6.6,10">The visitor's address makes today's hash, and is dropped</div>
+    <div class="an-cap" data-t="10.2,17.4">So the order lands on the visit the campaign brought</div>
+  </div>
+</div>

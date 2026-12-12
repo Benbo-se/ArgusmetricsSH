@@ -583,7 +583,7 @@ class WebsiteService:
                 website.email_reports_recipient = recipient
                 website.email_reports_day = day
 
-                logger.info(f"Email reports enabled for website {website_id}: {frequency} on day {day} to {recipient}")
+                logger.info(f"Email reports enabled for website {website_id}: {frequency} on day {day}")
             else:
                 # When disabling, clear the config but don't require them
                 website.email_reports_frequency = frequency

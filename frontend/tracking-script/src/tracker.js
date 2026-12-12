@@ -59,6 +59,7 @@
     'data-exclude-outbound': 'excludeOutbound',
     'data-exclude-paths': 'excludePaths',
     'data-mask-path-tokens': 'maskPathTokens',
+    'data-hash-routing': 'hashRouting',
     'data-track-localhost': 'trackLocalhost'
   };
 
@@ -196,6 +197,27 @@
   }
 
   /**
+   * The page's path, which on a site routed in the fragment is not
+   * location.pathname (#177).
+   *
+   * A single-page app with hash routing keeps one pathname for every page
+   * and puts the route after the #: /#/pricing, /app/#!/users/7. Measured by
+   * pathname the whole site is one page, viewed once. With
+   * data-hash-routing="true" the route is read as the path it stands for:
+   * /pricing, /app/users/7. Anything after a ? inside the fragment is left
+   * out, as a query string there is as likely to carry a token as any other.
+   *
+   * Off unless asked for, and only for a fragment that starts with / or !/.
+   * An ordinary #section is a place on a page, not a page.
+   */
+  function routePath() {
+    var pathname = window.location.pathname;
+    if (setting('data-hash-routing') !== 'true') return pathname;
+    var route = /^#!?(\/[^?]*)/.exec(window.location.hash || '');
+    return route ? pathname.replace(/\/+$/, '') + route[1] : pathname;
+  }
+
+  /**
    * Pages the site has asked to be left out, with data-exclude-paths (#280).
    *
    *     data-exclude-paths="/admin, /aktivera/*"
@@ -213,7 +235,7 @@
     var raw = setting('data-exclude-paths');
     if (!raw) return false;
 
-    var path = window.location.pathname.replace(/\/+$/, '') || '/';
+    var path = routePath().replace(/\/+$/, '') || '/';
     return raw.split(',').some(function(pattern) {
       pattern = pattern.trim();
       if (!pattern) return false;
@@ -301,7 +323,7 @@
    * the path itself masked
    */
   function getPath() {
-    var pathname = maskPath(window.location.pathname);
+    var pathname = maskPath(routePath());
     var search = window.location.search;
     if (search) {
       var params = new URLSearchParams(search);
@@ -883,6 +905,112 @@
   }
 
   /**
+   * Whether anyone is there
+   *
+   * A pageview says a page was opened, and automated traffic opens pages. It
+   * does not press keys or move a pointer. So the first time a person does
+   * either, on a page that is showing, one request says so and the pageview
+   * already recorded is marked. That is the whole of it: no coordinates, no
+   * key, no count, no timing, and nothing kept for the next page.
+   *
+   * A scroll is deliberately not a sign. The browser scrolls on its own, to
+   * an anchor or a restored position, and a script that scrolls to load
+   * images produces the same event a hand does. The wheel, the touch and the
+   * key that cause a real scroll are signs already.
+   */
+  const ENGAGE_SIGNS = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel'];
+
+  // The pageview and this report travel separately and may arrive in either
+  // order, and the report can only mark a pageview that exists. So it waits
+  // this long after the pageview left, unless the page is going away.
+  const ENGAGE_HEAD_START = 1000;
+
+  let engagePath = null;
+  let engageExcluded = false;
+  let engageSeen = false;
+  let engageSent = false;
+  let engageNotBefore = 0;
+  let engageTimer = null;
+
+  // Where the pointer was last seen. A browser reports a pointer move of its
+  // own when a page loads, with nobody at the mouse, and a headless one does
+  // it at 0,0 on every page. So a move is only a sign when the pointer is
+  // somewhere other than where it was first seen. Kept across single-page
+  // navigations, where the pointer is still wherever it was.
+  let engagePointer = null;
+
+  function onEngageSign(event) {
+    // isTrusted is false for an event a script dispatched.
+    if (engageSeen || event.isTrusted === false) return;
+    if (document.visibilityState !== 'visible') return;
+
+    if (event.type === 'pointermove') {
+      const at = event.clientX + ',' + event.clientY;
+      const first = engagePointer === null;
+      const still = engagePointer === at;
+      engagePointer = at;
+      if (first || still) return;
+    }
+
+    engageSeen = true;
+    stopWatchingForSigns();
+
+    const wait = engageNotBefore - Date.now();
+    if (wait > 0) {
+      engageTimer = setTimeout(reportEngaged, wait);
+    } else {
+      reportEngaged();
+    }
+  }
+
+  /**
+   * Send the report if there is one to send. Also called as the page is left
+   * or replaced, so a visitor who clicks on within the first second is not
+   * lost to the head start.
+   */
+  function reportEngaged() {
+    if (engageTimer) {
+      clearTimeout(engageTimer);
+      engageTimer = null;
+    }
+    if (!engageSeen || engageSent) return;
+    engageSent = true;
+
+    // The same refusals as the pageview it completes.
+    if (isRefused() || engageExcluded) return;
+
+    const trackingCode = getTrackingCode();
+    if (!trackingCode) return;
+
+    send(getApiEndpoint().replace(/\/track$/, '/track-engaged'), {
+      tracking_code: trackingCode,
+      path: engagePath
+    });
+  }
+
+  function stopWatchingForSigns() {
+    ENGAGE_SIGNS.forEach(function(name) {
+      document.removeEventListener(name, onEngageSign, true);
+    });
+  }
+
+  /**
+   * Start over for a new pageview. Each one is marked on its own: that the
+   * visitor was there for the last page says nothing certain about this one.
+   */
+  function setupEngagement() {
+    stopWatchingForSigns();
+    engagePath = getPath();
+    engageExcluded = isExcludedPath();
+    engageSeen = false;
+    engageSent = false;
+    engageNotBefore = Date.now() + ENGAGE_HEAD_START;
+    ENGAGE_SIGNS.forEach(function(name) {
+      document.addEventListener(name, onEngageSign, { passive: true, capture: true });
+    });
+  }
+
+  /**
    * Track pageview on load
    */
   function init() {
@@ -891,6 +1019,7 @@
 
     // Setup scroll depth tracking
     setupScrollTracking();
+    setupEngagement();
 
     // Outbound links and downloads
     document.addEventListener('click', onLinkClick, true);
@@ -905,7 +1034,11 @@
     function onNavigate() {
       if (getPath() === lastTrackedPath) return;
 
+      // Before the new pageview, so a report still waiting goes to the page
+      // it was about.
+      reportEngaged();
       trackPageview();
+      setupEngagement();
       // Re-setup scroll tracking for new page
       reportScrollDepth();
       cleanupScrollTracking();
@@ -924,6 +1057,9 @@
 
     // Track on popstate (back/forward buttons)
     window.addEventListener('popstate', onNavigate);
+    // And on a change of fragment, which is a page change on a site with
+    // data-hash-routing and the same path, so nothing, on any other.
+    window.addEventListener('hashchange', onNavigate);
 
     // Report on the way out. visibilitychange covers the case a browser
     // discards the page without ever firing pagehide, which is most mobile
@@ -931,9 +1067,11 @@
     document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'hidden') {
         reportScrollDepth();
+        reportEngaged();
       }
     });
     window.addEventListener('pagehide', reportScrollDepth);
+    window.addEventListener('pagehide', reportEngaged);
 
     window.addEventListener('beforeunload', function() {
       reportScrollDepth();

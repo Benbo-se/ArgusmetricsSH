@@ -263,6 +263,22 @@ body {
     letter-spacing: -.02em;
     font-weight: 700;
 }
+/* While a tile counts up, its text stays the real number and the count is
+   painted over it from an attribute (countUpStats in dashboard.js). The fill
+   is what is switched off, not the colour, so the painted figure inherits
+   whatever colour the theme gave the number. */
+.stat-tile .stat-value.is-counting {
+    position: relative;
+    -webkit-text-fill-color: transparent;
+}
+.stat-tile .stat-value.is-counting::after {
+    content: attr(data-counting);
+    position: absolute;
+    left: 0;
+    top: 0;
+    white-space: nowrap;
+    -webkit-text-fill-color: currentColor;
+}
 .stat-tile .stat-label {
     font-size: .72rem;
     font-weight: 600;
@@ -270,6 +286,27 @@ body {
     text-transform: uppercase;
     color: var(--text-muted);
 }
+/* The figure that qualifies the one above it. */
+.stat-tile .stat-note {
+    margin-top: .35rem;
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+}
+.stat-tile button.stat-note {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-underline-offset: .2em;
+}
+.stat-tile button.stat-note:hover { text-decoration-style: solid; }
+.stat-tile .stat-note strong { font-weight: 600; color: var(--text-primary); }
+.stat-tile .stat-note.is-warning,
+.stat-tile .stat-note.is-warning strong { color: var(--warn); }
 .stat-delta {
     display: inline-flex;
     align-items: center;
@@ -446,6 +483,73 @@ body {
 .settings-nav a[aria-current="true"] { color: var(--brand-500); background: var(--brand-50); }
 /* Land below the sticky row, not under it. */
 .settings-section { scroll-margin-top: 4.5rem; }
+/* API tokens. The list is a ledger: one line a token, what it may do beside
+   its name, the destructive word quiet until it is asked for. */
+.token-list { border-top: 1px solid var(--border-subtle); }
+.token-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    padding: .7rem 0;
+    border-bottom: 1px solid var(--border-subtle);
+}
+.token-kind {
+    border-radius: 99px;
+    padding: .1rem .55rem;
+    font-size: .7rem;
+    font-weight: 600;
+    letter-spacing: .01em;
+}
+/* What a blocking rule matches: an address, a path, a host. Set in the
+   monospace face because one character off is a rule that matches nothing. */
+.block-value {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .85rem;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+.token-kind.is-read { color: var(--brand-500); background: var(--brand-50); }
+.token-kind.is-events { color: var(--warn); background: var(--warn-soft); }
+.token-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: .6rem;
+    padding: .75rem .85rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+.token-choice:hover { border-color: var(--border-strong); }
+.token-choice:has(input:checked) { border-color: var(--brand-500); background: var(--brand-50); }
+/* Takes the row to itself on a phone, where beside the button it would be
+   too narrow to read what was typed. */
+.token-name-field { flex: 1 1 100%; }
+@media (min-width: 640px) { .token-name-field { flex: 1 1 14rem; } }
+/* The one moment the token exists on screen. */
+.token-created {
+    padding: .85rem 1rem;
+    border: 1px solid var(--ok);
+    border-radius: var(--radius);
+    background: var(--ok-soft);
+    color: var(--text-primary);
+}
+.token-created-value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem;
+    margin-top: .5rem;
+}
+.token-created-value code {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: .8rem;
+    user-select: all;
+}
 .settings-details dt {
     font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
     color: var(--text-muted);
@@ -805,7 +909,7 @@ input::placeholder { color: var(--text-muted) !important; }
     font-weight: 600;
     color: var(--brand-500);
 }
-.chip > button {
+.chip > button, .chip > .chip-remove {
     flex-shrink: 0;
     display: grid;
     place-items: center;
@@ -814,7 +918,7 @@ input::placeholder { color: var(--text-muted) !important; }
     color: var(--brand-500);
     transition: background-color .15s ease, color .15s ease;
 }
-.chip > button:hover { background: var(--crit-soft); color: var(--crit); }
+.chip > button:hover, .chip > .chip-remove:hover { background: var(--crit-soft); color: var(--crit); }
 .chip-clear {
     padding: 0 .4rem;
     font-size: .8125rem;
@@ -1116,3 +1220,334 @@ code, pre, kbd, .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono
 
 /* The icon set (static/img/icons.svg): one stroke, round ends, sized by the text around it. */
 .ico { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.2em; flex-shrink: 0; fill: none; stroke: currentColor; }
+
+/* === Campaigns (dashboard/campaigns.html) ================================= */
+/* One table: what each tagged link brought. The numbers are the content, so
+   they get the tabular figures and the weight, and the tags sit quietly
+   under the name they belong to. */
+.camp-sum {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1px;
+    margin-bottom: 1.5rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    background: var(--border-subtle);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+}
+.camp-sum > div { padding: 1rem 1.25rem 1.1rem; background: var(--surface-card); }
+.camp-sum span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+.camp-sum b {
+    display: block;
+    margin-top: .35rem;
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+}
+.camp-sum b i { font-style: normal; font-size: .8125rem; font-weight: 600; letter-spacing: .04em; color: var(--text-muted); }
+.camp-sum small { display: block; margin-top: .3rem; font-size: .8125rem; color: var(--text-secondary); }
+
+.camp-card {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    background: var(--surface-card);
+    box-shadow: var(--shadow-card);
+}
+.camp-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .9rem 1.25rem;
+    border-bottom: 1px solid var(--border-subtle);
+}
+.camp-card-head h2 { font-size: 1rem; font-weight: 700; color: var(--text-primary); }
+.camp-goal { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.camp-goal label { font-size: .8125rem; color: var(--text-secondary); white-space: nowrap; }
+.camp-goal select { min-width: 0; max-width: 14rem; height: 2.25rem; padding-top: 0; padding-bottom: 0; }
+
+.camp-scroll { overflow-x: auto; }
+.camp-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.camp-table thead th {
+    padding: .65rem .9rem;
+    text-align: left;
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border-subtle);
+}
+.camp-table thead th i { font-style: normal; opacity: .75; }
+.camp-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.camp-table tbody th, .camp-table tbody td {
+    padding: .8rem .9rem;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: top;
+    color: var(--text-secondary);
+}
+.camp-table tbody tr:last-child > * { border-bottom: 0; }
+.camp-table tbody tr:hover > * { background: var(--surface-hover); }
+.camp-table thead th:first-child, .camp-table tbody th { padding-left: 1.25rem; }
+.camp-table thead th:last-child, .camp-table tbody td:last-child { padding-right: 1.25rem; }
+.camp-table tbody th { min-width: 13rem; max-width: 24rem; text-align: left; font-weight: 400; }
+.camp-table tbody th a { display: block; min-width: 0; }
+.camp-table td.strong { font-weight: 700; color: var(--text-primary); }
+.camp-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.camp-table tbody th a:hover .camp-name { color: var(--brand-500); }
+.camp-name.is-untitled { font-style: italic; font-weight: 400; color: var(--text-muted); }
+.camp-tags {
+    display: block;
+    margin-top: .1rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .78rem;
+    color: var(--text-muted);
+}
+/* The campaign's visitors against the largest campaign's, so the eye finds
+   the big ones before it reads a number. */
+.camp-bar { display: block; width: 100%; height: 3px; margin-top: .45rem; border-radius: 2px; background: var(--surface-sunken); }
+.camp-bar rect { fill: var(--brand-500); }
+.camp-none { color: var(--text-muted); }
+.camp-table .narrow { display: none; }
+.camp-narrow { display: none; padding: .7rem 1rem; border-top: 1px solid var(--border-subtle); font-size: .78rem; color: var(--text-muted); }
+.camp-more { padding: .75rem 1.25rem; border-top: 1px solid var(--border-subtle); font-size: .8125rem; color: var(--text-muted); }
+.camp-notes { margin: 1.25rem 0 0; padding: 0; list-style: none; max-width: 46rem; font-size: .8125rem; line-height: 1.55; color: var(--text-muted); }
+.camp-notes li { position: relative; padding-left: 1rem; }
+.camp-notes li + li { margin-top: .4rem; }
+.camp-notes li::before { content: ""; position: absolute; left: 0; top: .6em; width: 4px; height: 4px; border-radius: 50%; background: var(--border-strong); }
+.camp-notes a { color: var(--brand-500); font-weight: 600; }
+.camp-notes b { font-weight: 600; color: var(--text-secondary); }
+.camp-example {
+    display: inline-block;
+    max-width: 100%;
+    margin-top: 1rem;
+    padding: .55rem .8rem;
+    border-radius: 8px;
+    background: var(--surface-sunken);
+    font-size: .78rem;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+    .camp-sum { grid-template-columns: 1fr 1fr; }
+    .camp-sum b { font-size: 1.4rem; }
+    /* A phone keeps the three figures the page is for and drops the rest,
+       rather than hiding all but the first two behind a sideways scroll. */
+    .camp-table .wide, .camp-table thead th i { display: none; }
+    .camp-table thead th, .camp-table tbody th, .camp-table tbody td { padding-left: .5rem; padding-right: .5rem; }
+    .camp-table thead th:first-child, .camp-table tbody th { padding-left: 1rem; }
+    .camp-table thead th:last-child, .camp-table tbody td:last-child { padding-right: 1rem; }
+    .camp-table tbody th { min-width: 7.5rem; max-width: 9.5rem; }
+    .camp-narrow { display: block; }
+    .camp-table .narrow { display: inline; text-decoration: none; }
+    .camp-goal { width: 100%; }
+    .camp-goal select { flex: 1; max-width: none; }
+}
+/* The way from the campaign tab on the analytics page to the report. */
+.rank-more {
+    display: block;
+    margin-top: .6rem;
+    padding: .6rem .25rem 0;
+    border-top: 1px solid var(--border-subtle);
+    font-size: .8125rem;
+    font-weight: 600;
+    color: var(--brand-500);
+}
+.rank-more:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* What a goal's converters went on to spend, under its line. */
+.goal-revenue {
+    margin-top: .75rem;
+    padding-top: .7rem;
+    border-top: 1px solid var(--border-subtle);
+    font-size: .8125rem;
+    line-height: 1.4;
+    color: var(--text-muted);
+}
+.goal-revenue b { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+/* What a goal is worth by the value set on it (#208). The same line as the
+   revenue below it; when both show they share one rule above them. */
+.goal-worth {
+    margin-top: .75rem;
+    padding-top: .7rem;
+    border-top: 1px solid var(--border-subtle);
+    font-size: .8125rem;
+    line-height: 1.4;
+    color: var(--text-muted);
+}
+.goal-worth b { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.goal-worth:not([style*="display: none"]) + .goal-revenue { margin-top: .3rem; padding-top: 0; border-top: 0; }
+/* The properties a goal asks of its event, under the event's name. */
+.goal-props {
+    margin-top: .2rem;
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .75rem;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* The foot of a goal card: when it was added, and the way to the visitors
+   who reached it. */
+.goal-foot {
+    margin-top: .75rem;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .75rem;
+    font-size: .75rem;
+    color: var(--text-muted);
+}
+.goal-foot a { font-weight: 600; color: var(--brand-500); white-space: nowrap; }
+.goal-foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* The value and its currency on one line, the currency narrow. */
+.goal-value-fields { display: grid; grid-template-columns: 1fr 5.5rem; gap: .5rem; }
+/* A daily target (#217): the number, then what it counts. */
+.goal-target-field { display: grid; grid-template-columns: 8rem auto; align-items: center; gap: .6rem; }
+/* On the card, under the sparkline: that an alert is set, and at what. */
+.goal-target {
+    margin-top: .6rem;
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    font-size: .75rem;
+    color: var(--text-muted);
+}
+.goal-target::before {
+    content: '';
+    width: .45rem;
+    height: .45rem;
+    border-radius: 50%;
+    background: var(--brand-500);
+    flex: none;
+}
+
+/* A goal counts an event or a page (#208). On the card, the word before the
+   name of the thing; in the form, the choice between the two. */
+.goal-what { display: flex; align-items: baseline; gap: .4rem; min-width: 0; }
+.goal-what code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-kind {
+    flex: none;
+    font-size: .6875rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+.goal-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.goal-kinds button {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+    padding: .6rem .75rem;
+    text-align: left;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface-card);
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+.goal-kinds button b { font-size: .875rem; font-weight: 600; color: var(--text-primary); }
+.goal-kinds button span { font-size: .75rem; line-height: 1.35; color: var(--text-muted); }
+.goal-kinds button:hover { background: var(--surface-hover); }
+.goal-kinds button.is-on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+.goal-kinds button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 420px) { .goal-kinds { grid-template-columns: 1fr; } }
+/* A report in full (#207): the table the campaign page uses, with a way
+   between reports above it, a search in its head and pages under it. */
+.report-back { margin-bottom: .35rem; font-size: .8125rem; }
+.report-back a { color: var(--text-muted); }
+.report-back a:hover { color: var(--accent); }
+.report-nav { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: 1rem; }
+.report-nav a {
+    padding: .3rem .7rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 999px;
+    font-size: .8125rem;
+    color: var(--text-secondary);
+    background: var(--surface-card);
+}
+.report-nav a:hover { border-color: var(--border-strong); color: var(--text-primary); }
+.report-nav a[aria-current] { border-color: var(--accent); background: var(--accent-soft); color: var(--text-primary); font-weight: 600; }
+.report-search { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
+.report-search input[type="search"] { width: 16rem; max-width: 100%; }
+.report-clear { font-size: .8125rem; color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; }
+.report-table thead th a { color: inherit; }
+.report-table thead th a:hover { color: var(--text-primary); }
+.report-table thead th[aria-sort] a { color: var(--text-primary); }
+.report-table thead th[aria-sort] a::after { content: " \2193"; }
+.report-table tbody th { max-width: 34rem; }
+.report-empty { padding: 2.5rem 1.25rem; text-align: center; font-size: .875rem; color: var(--text-muted); }
+.report-empty a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report-pages {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .75rem 1.25rem;
+    border-top: 1px solid var(--border-subtle);
+    font-size: .8125rem;
+    color: var(--text-muted);
+}
+.report-pages .is-off { opacity: .45; cursor: default; }
+@media (max-width: 640px) {
+    /* Thirteen reports on a phone are one row to swipe, not five to scroll past. */
+    .report-nav { flex-wrap: nowrap; overflow-x: auto; margin-right: -1rem; padding-right: 1rem; scrollbar-width: none; }
+    .report-nav a { flex: none; }
+    .report-search input[type="search"] { width: 100%; }
+    .report-table tbody th { max-width: 11rem; }
+}
+
+/* The live card's minute bars (#206): pageviews per minute over the last
+   half hour, the current minute last. */
+.live-minutes { margin: 0 0 .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border-subtle); }
+.live-minutes svg { display: block; width: 100%; height: 3rem; }
+.live-minutes rect { fill: var(--brand-500); opacity: .55; }
+.live-minutes rect.is-now { opacity: 1; }
+.live-minutes rect.is-empty { fill: var(--border-subtle); opacity: 1; }
+.live-minutes figcaption { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: .5rem;
+    margin-top: .35rem; font-size: .75rem; color: var(--text-muted); }
+.live-minutes figcaption .mid { text-align: center; }
+.live-minutes figcaption b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+/* The raw export form (#226): what, from, to, and the two formats. */
+.export-form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: .75rem; align-items: end; }
+.export-form label span { display: block; margin-bottom: .3rem; font-size: .875rem; font-weight: 500; color: var(--text-secondary); }
+.export-form select, .export-form input { width: 100%; padding: .5rem .75rem; font-size: .875rem;
+    border: 1px solid var(--border-strong); border-radius: .375rem; background: var(--surface-card); color: inherit; }
+.export-buttons { display: flex; gap: .5rem; }
+.export-buttons button { padding: .55rem .9rem; font-size: .875rem; font-weight: 600; border-radius: .375rem;
+    border: 1px solid var(--border-strong); background: transparent; color: inherit; white-space: nowrap; }
+.export-buttons button[data-export-csv] { background: var(--brand-500); border-color: var(--brand-500); color: var(--on-brand); }
+@media (max-width: 640px) {
+    .export-form { grid-template-columns: 1fr 1fr; }
+    .export-form label:first-child, .export-buttons { grid-column: 1 / -1; }
+}

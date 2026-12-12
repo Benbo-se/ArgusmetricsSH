@@ -58,11 +58,14 @@
       "featureList": [
         "Privacy-focused analytics",
         "No cookies or device identifiers",
-        "No cookies required",
         "Real-time dashboard",
         "Custom events tracking",
         "Conversion funnels",
         "Ecommerce tracking",
+        "Server-side event API",
+        "Bot and hosting-traffic filtering",
+        "Engaged visitors",
+        "AI assistant access over MCP",
         "Anomaly detection",
         "Team collaboration",
         "Public dashboard sharing",
@@ -99,7 +102,7 @@
                 <ul class="hero-proof">
                     <li><b>0</b><span>cookies set, so no consent banner</span></li>
                     <li><b>0</b><span>IP addresses stored, anywhere</span></li>
-                    <li><b>3.1 KB</b><span>the whole tracking script, gzipped</span></li>
+                    <li><b>3.4 KB</b><span>the whole tracking script, gzipped</span></li>
                 </ul>
             </div>
 
@@ -146,7 +149,7 @@
             <ul>
                 <li><b>Cookies</b>0</li>
                 <li><b>IP addresses stored</b>0</li>
-                <li><b>Script</b>3.1 KB gzipped</li>
+                <li><b>Script</b>3.4 KB gzipped</li>
                 <li><b>Licence</b>AGPL-3.0</li>
                 <li><b>Do Not Track</b>honoured, nothing written</li>
                 <li><b>Visitor hash</b>new every midnight</li>
@@ -236,22 +239,22 @@
                 <span class="eyebrow-m">What your visitors download</span>
                 <div class="with-bignum">
                     <div>
-                        <h2 class="h-section">The watchman weighs <em>2.9 kilobytes.</em></h2>
+                        <h2 class="h-section">The watchman weighs <em>3.4 kilobytes.</em></h2>
                         <p class="lead">Analytics should not be the heaviest thing on the page. These bars are to scale: the script each product asks you to embed, gzipped, over the wire.</p>
                     </div>
-                    <div class="bignum" aria-hidden="true"><b>50<i>&times;</i></b><span>lighter than the Google tag</span></div>
+                    <div class="bignum" aria-hidden="true"><b>45<i>&times;</i></b><span>lighter than the Google tag</span></div>
                 </div>
             </div>
-            <div class="weigh rise" role="img" aria-label="Bar chart, to scale: the Google tag is 155 KB over the wire, Argusmetrics 3.1 KB, Plausible 1.3 KB, gzipped, measured on 7 October 2026, Argusmetrics again on 17 November 2026.">
+            <div class="weigh rise" role="img" aria-label="Bar chart, to scale: the Google tag is 155 KB over the wire, Argusmetrics 3.4 KB, Plausible 1.3 KB, gzipped, measured on 7 October 2026, Argusmetrics again on 3 December 2026.">
                 <div class="weigh-row" style="--w:100%">
                     <div class="name">Google tag<small>gtag.js</small></div>
                     <div class="track"><div class="bar"></div></div>
                     <div class="num">155<small>KB</small></div>
                 </div>
-                <div class="weigh-row is-us" style="--w:2.00%">
+                <div class="weigh-row is-us" style="--w:2.19%">
                     <div class="name">Argusmetrics<small>tracker.min.js</small></div>
                     <div class="track"><div class="bar"></div></div>
-                    <div class="num">3.1<small>KB</small></div>
+                    <div class="num">3.4<small>KB</small></div>
                 </div>
                 <div class="weigh-row" style="--w:.83%">
                     <div class="name">Plausible<small>script.js</small></div>
@@ -259,7 +262,7 @@
                     <div class="num">1.3<small>KB</small></div>
                 </div>
             </div>
-            <p class="fineprint">Measured 7 October 2026, our own script again on 17 November 2026. About 50 times smaller than the Google tag, and yes, Plausible's is smaller still.</p>
+            <p class="fineprint">Measured 7 October 2026, our own script again on 3 December 2026. About 45 times smaller than the Google tag, and yes, Plausible's is smaller still.</p>
         </div>
     </section>
 
@@ -278,7 +281,8 @@
                     <button class="chip" type="button" role="tab" aria-pressed="true" data-pane="overview">The overview</button>
                     <button class="chip" type="button" role="tab" aria-pressed="false" data-pane="breakdowns">Sources, pages, places, devices</button>
                     <button class="chip" type="button" role="tab" aria-pressed="false" data-pane="filter">Filter by anything</button>
-                    <button class="chip" type="button" role="tab" aria-pressed="false" data-pane="goal">A goal in one line</button>
+                    <button class="chip" type="button" role="tab" aria-pressed="false" data-pane="goal">Goals</button>
+                    <button class="chip" type="button" role="tab" aria-pressed="false" data-pane="rules">Rules and alerts</button>
                 </div>
 
                 <div class="tour-stage tour-pane" data-pane="overview">
@@ -290,10 +294,11 @@
                             <li>Any date range, by day or by hour</li>
                             <li>Compare with the previous period or last year</li>
                             <li>Notes on the timeline, for your team</li>
+                            <li>The last half hour, minute by minute, beside who is on the site now</li>
                             <li>Anomaly detection against your own baseline</li>
                         </ul>
                     </div>
-                    <div class="shot"><img src="{{ static('img/tour-overview.webp') }}" width="1600" height="1806" loading="lazy" alt="The Argusmetrics overview: eight stat tiles, and a 30-day visitor graph with two notes marked on it."></div>
+                    <div class="shot"><img src="{{ static('img/tour-overview.webp') }}" width="1600" height="1801" loading="lazy" alt="The Argusmetrics overview: eight stat tiles, engaged visitors among them, and a 30-day visitor graph with two notes marked on it."></div>
                 </div>
 
                 <div class="tour-stage tour-pane" data-pane="breakdowns" hidden>
@@ -303,41 +308,58 @@
                         <p>Referrers, channels and campaigns. Top, entry and exit pages. Countries and languages. Browsers, systems and screens. Each one a tab away.</p>
                         <ul>
                             <li>UTM campaigns parsed automatically</li>
-                            <li>Outbound links, downloads and 404s</li>
+                            <li>Outbound links and downloads, and 404s with one line on your error page</li>
                             <li>Custom events, goals and funnels</li>
                             <li>Revenue per product, in any currency</li>
                         </ul>
                     </div>
-                    <div class="shot"><img src="{{ static('img/tour-breakdowns.webp') }}" width="1600" height="1728" loading="lazy" alt="Four tabbed cards: Sources with referrers by name, Pages, Locations with countries, and Devices."></div>
+                    <div class="shot"><img src="{{ static('img/tour-breakdowns.webp') }}" width="1600" height="1705" loading="lazy" alt="Four tabbed cards: Sources with referrers by name, Pages, Locations with countries, and Devices."></div>
                 </div>
 
                 <div class="tour-stage tour-pane" data-pane="filter" hidden>
                     <div class="tour-text">
                         <span class="eyebrow-m">03</span>
                         <h3>Click a row. The whole page follows.</h3>
-                        <p>Swedish visitors on iOS who landed on the subscription page: three clicks, and every number, graph and list is about them.</p>
+                        <p>Swedish visitors on a phone who went on to subscribe: three clicks, and every number, graph and list is about them.</p>
                         <ul>
-                            <li>Filter by country, page, source, device or system</li>
+                            <li>Filter by country, page, source, campaign, device, goal or engagement</li>
                             <li>Dark mode that follows your system</li>
                             <li>Export what you see as CSV</li>
                             <li>Share it publicly, with or without a password</li>
                         </ul>
                     </div>
-                    <div class="shot is-dark"><img src="{{ static('img/tour-filter.webp') }}" width="1600" height="1879" loading="lazy" alt="The dashboard in dark mode, filtered to Sweden, the subscription page and iOS, with the filters shown as chips."></div>
+                    <div class="shot is-dark"><img src="{{ static('img/tour-filter.webp') }}" width="1600" height="1857" loading="lazy" alt="The dashboard in dark mode, filtered to Sweden, phones and the goal Prenumeration startad, with the filters shown as chips."></div>
                 </div>
 
                 <div class="tour-stage tour-pane is-scene" data-pane="goal" hidden>
                     <div class="tour-text">
                         <span class="eyebrow-m">04</span>
                         <h3>From a click to a conversion.</h3>
-                        <p>Goals are one line of code, and they count the moment it runs. Signups, purchases, downloads: name the event and it is on the dashboard.</p>
+                        <p>A goal is a page reached or an event sent. A thank-you page needs no code at all, a button one line, and both count the moment they happen. Click a goal and the whole dashboard is about the people who reached it.</p>
                         <ul>
-                            <li>Conversion rate per goal</li>
-                            <li>Funnels across several steps</li>
-                            <li>Revenue attached to the event</li>
+                            <li>Conversion rate per goal, and the visitors behind it</li>
+                            <li>A value per goal, for leads and bookings with no order to measure</li>
+                            <li>Goals on an event's properties: <code>plan = pro</code></li>
+                            <li>Funnels across several steps, revenue attached to the event</li>
                         </ul>
                     </div>
                     <div class="scene">{% include "_anim_goal.html" %}</div>
+                </div>
+
+                <div class="tour-stage tour-pane is-scene" data-pane="rules" hidden>
+                    <div class="tour-text">
+                        <span class="eyebrow-m">05</span>
+                        <h3>Leave out what is not a visitor. Hear when something happens.</h3>
+                        <p>Your office, a developer's connection, a spam referrer, the staging host: one rule each, and their visits are turned away before anything is stored. When an hour runs far past its usual traffic, goes silent where there is always some, or a goal stops converting while everything else looks fine, you hear about it.</p>
+                        <ul>
+                            <li>Rules on an address or a range, a country, a page, a referrer or a hostname</li>
+                            <li>Each rule shows how many requests it turned away</li>
+                            <li>Alerts for a spike and for a silent hour, measured against the same hour on each of the last seven days</li>
+                            <li>Alerts on goals: one that stops converting, or reaches the day's target</li>
+                            <li>By mail, and as JSON to any webhook: a chat channel or a program of your own</li>
+                        </ul>
+                    </div>
+                    <div class="scene">{% include "_anim_rules.html" %}</div>
                 </div>
             </div>
 
@@ -348,12 +370,48 @@
                     <li><b>Revenue and e-commerce</b><span>purchases and refunds beside the traffic</span></li>
                     <li><b>Team roles</b><span>owners, admins and viewers</span></li>
                     <li><b>Two-factor sign-in</b><span>with recovery codes</span></li>
-                    <li><b>Email reports</b><span>weekly or monthly, no login to read</span></li>
-                    <li><b>Traffic alerts</b><span>when something moves against your baseline</span></li>
-                    <li><b>All your sites at once</b><span>one combined view</span></li>
+                    <li><b>Email reports</b><span>traffic, goals and revenue, no login to read</span></li>
+                    <li><b>Traffic and goal alerts</b><span>a spike, a silence, a goal that stops, by mail or webhook</span></li>
+                    <li><b>All your sites at once</b><span>each site's totals, side by side</span></li>
                     <li><b>A plain REST API</b><span>export, integrate, automate</span></li>
+                    <li><b>Scroll depth per page</b><span>how far down people actually read</span></li>
+                    <li><b>A time zone per site</b><span>a day is a day where the site is</span></li>
+                    <li><b>A live debug console</b><span>watch your own events arrive</span></li>
                     <li><b>WordPress and Tag Manager</b><span>published integrations</span></li>
+                    <li><b>A report per campaign</b><span>visitors, conversions and revenue</span></li>
+                    <li><b>Goals without code</b><span>a thank-you page counts, at the value you set</span></li>
+                    <li><b>Every row of a report</b><span>search it, sort it, download it</span></li>
+                    <li><b>All of your raw data</b><span>every row, every kind, CSV or JSON</span></li>
+                    <li><b>Blocking rules</b><span>leave out your office or a country</span></li>
+                    <li><b>Notes on the graph</b><span>mark the day something changed</span></li>
+                    <li><b>Single-page apps</b><span>routes after the # are pages too</span></li>
                 </ul>
+            </div>
+        </div>
+    </section>
+
+    {# ------------------------------------------------- past the script #}
+    <section class="band-night" id="beyond">
+        <div class="seam" aria-hidden="true"></div>
+        <div class="wrap">
+            <div class="rise">
+                <span class="eyebrow-m">Past the tracking script</span>
+                <h2 class="h-section">Some things never happen <em>in a browser.</em></h2>
+                <p class="lead">A payment clears on your server. A crawler in a data centre loads your page. You ask an assistant how the week went. Argusmetrics handles all of it, and the rules about what is kept do not bend for any of them.</p>
+            </div>
+            <div class="scene rise">{% include "_anim_server.html" %}</div>
+            <p class="scene-note">An animation of what happens. The request is the real one, from <a href="/docs/#server-events">the docs</a>.</p>
+            <div class="built rise">
+                <div class="built-row"><span class="n">01</span><h3>Events from your own server</h3><p>Purchases, signups and pageviews can come from your backend, up to a hundred in a request. Pass the visitor's address and browser along and the event joins that visitor's pageviews, so a filter on a campaign shows the orders it led to. Both are reduced to the daily hash and dropped, exactly as the script's requests are. The token for it can write and read nothing.</p></div>
+                <div class="built-row"><span class="n">02</span><h3>Robots are kept out of the count</h3><p>Known crawlers are turned away, and traffic from hosting providers' networks is labelled as it arrives and left out of the statistics. It is a guess, the documentation says so, and you can switch it off per website.</p></div>
+                <div class="built-row"><span class="n">03</span><h3>Engaged visitors, not just loads</h3><p>The script reports when someone actually touches the page: a moving pointer, a tap, a key press. The dashboard shows how many of your visitors did, which is the number a headless browser does not inflate.</p></div>
+                <div class="built-row"><span class="n">04</span><h3>Ask an assistant instead</h3><p>An MCP endpoint lets Claude, or any assistant that speaks the protocol, read a website's statistics with a read-only token. It is off until you turn it on, and nothing leaves your server unless you connect something to it.</p></div>
+            </div>
+            <div class="ledger-more rise">
+                <span>How each one works:</span>
+                <a href="/docs/#server-events">Events from your server</a>
+                <a href="/docs/#hosting-traffic">Crawlers and hosting traffic</a>
+                <a href="/docs/#mcp">AI assistants</a>
             </div>
         </div>
     </section>
@@ -376,8 +434,10 @@
                     <tbody>
                         <tr><th scope="row">No cookies</th><td class="us"><span class="yes">Yes</span></td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td></tr>
                         <tr><th scope="row">No IP addresses stored</th><td class="us"><span class="yes">Yes</span></td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td></tr>
-                        <tr><th scope="row">Script size, gzipped</th><td class="us mono">3.1 KB</td><td class="mono">~155 KB</td><td class="mono">1.3 KB</td></tr>
+                        <tr><th scope="row">Script size, gzipped</th><td class="us mono">3.4 KB</td><td class="mono">~155 KB</td><td class="mono">1.3 KB</td></tr>
                         <tr><th scope="row">Custom events</th><td class="us"><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td></tr>
+                        <tr><th scope="row">A money value on a goal</th><td class="us"><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td>Business plan</td></tr>
+                        <tr><th scope="row">Traffic alerts</th><td class="us">Mail and webhook</td><td>Mail</td><td>Mail</td></tr>
                         <tr><th scope="row">Team collaboration</th><td class="us"><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td>Paid only</td></tr>
                         <tr><th scope="row">Open source</th><td class="us"><span class="yes">Yes</span></td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td></tr>
                         <tr><th scope="row">Run it on your own server</th><td class="us"><span class="yes">Yes</span></td><td><span class="no">No</span></td><td>Community Edition</td></tr>
@@ -413,11 +473,11 @@
             </div>
             <div class="figures rise">
                 <div>
-                    <div class="fig">2.9<small>KB</small></div>
+                    <div class="fig">3.4<small>KB</small></div>
                     <p>the tracking script, gzipped</p>
                 </div>
                 <div>
-                    <div class="fig">1113</div>
+                    <div class="fig">1618</div>
                     <p>automated tests, run on every change</p>
                 </div>
                 <div>

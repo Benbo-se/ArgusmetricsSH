@@ -5,7 +5,7 @@ Provides endpoints for managing automated email analytics reports.
 """
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, field_validator
 from typing import Optional
 
 from app.database import get_db
@@ -31,9 +31,16 @@ class EmailReportsConfigRequest(BaseModel):
     """Request model for configuring email reports."""
     website_id: int
     enabled: bool
-    recipient: Optional[EmailStr] = None
+    #: Up to five addresses, separated by commas.
+    recipient: Optional[str] = None
     frequency: Optional[str] = "weekly"  # "weekly" or "monthly"
     day: Optional[int] = 1  # 1-7 for weekly (Mon-Sun), 1-31 for monthly
+
+    @field_validator("recipient")
+    @classmethod
+    def _recipients(cls, value):
+        from app.services.email_reports_service import normalise_recipients
+        return normalise_recipients(value)
 
     class Config:
         json_schema_extra = {

@@ -22,6 +22,43 @@ from app.services import email_layout
 
 logger = logging.getLogger(__name__)
 
+#: How many people one website's report may go to.
+MAX_RECIPIENTS = 5
+
+
+def normalise_recipients(value: Optional[str]) -> Optional[str]:
+    """Report recipients as they are stored: "a@x.se, b@y.se", or None (#218).
+
+    Typed with commas, semicolons, spaces or line breaks between them, as
+    people paste lists. Each address is checked the way a single one always
+    was, a repeated one is kept once, and there may be five. Raises
+    ValueError with a sentence for the settings page.
+    """
+    import re
+    from email_validator import EmailNotValidError, validate_email
+
+    parts = [p for p in re.split(r"[,;\s]+", value or "") if p]
+    if not parts:
+        return None
+    kept, seen = [], set()
+    for part in parts:
+        try:
+            address = validate_email(part, check_deliverability=False).normalized
+        except EmailNotValidError:
+            raise ValueError(f"{part[:80]} is not an email address")
+        if address.lower() in seen:
+            continue
+        seen.add(address.lower())
+        kept.append(address)
+    if len(kept) > MAX_RECIPIENTS:
+        raise ValueError(f"A report goes to at most {MAX_RECIPIENTS} addresses")
+    return ", ".join(kept)
+
+
+def report_recipients(stored: Optional[str]) -> List[str]:
+    """The stored list as addresses, one each."""
+    return [p.strip() for p in (stored or "").split(",") if p.strip()]
+
 
 class EmailReportsService:
     """
@@ -154,6 +191,9 @@ class EmailReportsService:
             Pageview.browser.isnot(None)
         ).group_by(Pageview.browser).order_by(func.count(Pageview.id).desc()).limit(5).all()
 
+        goals = self._goal_figures(website_id, start_date, now, before_that)
+        revenue = self._revenue_figures(website_id, start_date, now, before_that)
+
         return {
             "period": period_label,
             "start_date": start_date.strftime("%Y-%m-%d"),
@@ -168,6 +208,67 @@ class EmailReportsService:
             "top_countries": [{"country": c.country, "views": c.views} for c in top_countries],
             "top_devices": [{"device": d.device_type, "views": d.views} for d in top_devices],
             "top_browsers": [{"browser": b.browser, "views": b.views} for b in top_browsers],
+            "goals": goals,
+            "revenue": revenue,
+        }
+
+    def _goal_figures(self, website_id: int, start, end, before_that) -> List[Dict]:
+        """Per goal, its conversions in the period and the one before (#218).
+
+        The same count the goals page shows (goal_conversion_stats), and its
+        worth where the goal has a value. Goals that converted in neither
+        period are left out: a list of zeroes is not news. Ordered by
+        conversions, most first.
+        """
+        from app.models.goal import Goal
+        from app.services.goals_service import goal_conversion_stats, goal_worth
+
+        goals = self.db.query(Goal).filter(Goal.website_id == website_id).all()
+        if not goals:
+            return []
+        now_stats = goal_conversion_stats(self.db, website_id, start, end)["goals"]
+        then_stats = goal_conversion_stats(
+            self.db, website_id, before_that, start - timedelta(microseconds=1)
+        )["goals"]
+        rows = []
+        for goal in goals:
+            conversions = now_stats.get(goal.id, {}).get("conversions", 0)
+            previous = then_stats.get(goal.id, {}).get("conversions", 0)
+            if not conversions and not previous:
+                continue
+            rows.append({
+                "name": goal.name,
+                "conversions": conversions,
+                "previous": previous,
+                "worth": goal_worth(goal, conversions),
+                "currency": goal.currency,
+            })
+        rows.sort(key=lambda row: (-row["conversions"], row["name"]))
+        return rows
+
+    def _revenue_figures(self, website_id: int, start, end, before_that) -> Optional[Dict]:
+        """Net revenue and orders in the period and the one before (#218).
+
+        In the currency the revenue page reports in, the one the site sells
+        the most orders in. None for a site that sold nothing in either
+        period, so a site without a shop gets no revenue line at all.
+        """
+        from app.services.ecommerce_service import EcommerceService
+
+        shop = EcommerceService(self.db)
+        currency = shop.resolve_currency(website_id)
+        now_stats = shop.get_revenue_stats(website_id, start, end, currency)
+        then_stats = shop.get_revenue_stats(
+            website_id, before_that, start - timedelta(microseconds=1), currency
+        )
+        if not now_stats["total_transactions"] and not then_stats["total_transactions"]:
+            return None
+        return {
+            "currency": currency,
+            "amount": float(now_stats["total_revenue"]),
+            "orders": now_stats["total_transactions"],
+            "previous_amount": float(then_stats["total_revenue"]),
+            "previous_orders": then_stats["total_transactions"],
         }
 
     def generate_report_html(self, website: Website, report_data: Dict) -> str:
@@ -212,6 +313,7 @@ class EmailReportsService:
                     ("Pageviews", f"{pageviews:,}", against(pageviews, report_data.get('previous_pageviews'))),
                 ]),
                 email_layout.chart([d["views"] for d in daily], captions) if daily else "",
+                *self._goal_and_revenue_html(report_data, against),
                 email_layout.ranking("Most read pages",
                                      [(i['path'], i['views']) for i in report_data['top_pages'][:5]]),
                 email_layout.ranking("Where they came from",
@@ -241,6 +343,44 @@ class EmailReportsService:
             body=body,
             reason="You are getting this because email reports are switched on for this website.",
         )
+
+    @staticmethod
+    def _goal_and_revenue_html(report_data: Dict, against) -> List[str]:
+        """What the period earned: revenue and orders, then each goal.
+
+        Nothing for a site with neither, so the mail of a site without goals
+        or a shop reads as it always did.
+        """
+        def money(amount: float, currency: Optional[str]) -> str:
+            whole = round(amount * 100) % 100 == 0
+            figure = f"{amount:,.0f}" if whole else f"{amount:,.2f}"
+            return f"{figure} {currency or ''}".strip()
+
+        parts = []
+        revenue = report_data.get("revenue")
+        if revenue:
+            parts.append(email_layout.figures([
+                ("Revenue", money(revenue["amount"], revenue["currency"]),
+                 against(round(revenue["amount"]), round(revenue["previous_amount"]))),
+                ("Orders", f"{revenue['orders']:,}", against(revenue["orders"], revenue["previous_orders"])),
+            ]))
+        goals = report_data.get("goals") or []
+        if goals:
+            rows = []
+            for goal in goals[:8]:
+                count = goal["conversions"]
+                line = f"{count:,} conversion{'' if count == 1 else 's'}"
+                if goal["worth"] is not None:
+                    line += f", worth {money(goal['worth'], goal['currency'])}"
+                change = against(count, goal["previous"])
+                if change:
+                    line += f" ({change})"
+                elif not goal["previous"] and count:
+                    line += " (none the period before)"
+                rows.append((goal["name"], html.escape(line)))
+            parts.append(email_layout.text(email_layout.label("Goals")))
+            parts.append(email_layout.ledger(rows))
+        return parts
 
     @staticmethod
     def _source_name(referrer: str) -> str:
@@ -286,11 +426,17 @@ class EmailReportsService:
 
             subject = f"{settings.APP_NAME} - {report_data['period']} Report for {website.name}"
 
-            success = email_service.send_email(
-                to=website.email_reports_recipient,
-                subject=subject,
-                html_content=html_content
-            )
+            # One mail per address: nobody on the list sees the others.
+            sent = [
+                email_service.send_email(to=to, subject=subject, html_content=html_content)
+                for to in report_recipients(website.email_reports_recipient)
+            ]
+            success = bool(sent) and all(sent)
+            if sent and not success:
+                logger.error(
+                    f"Email report for website {website_id} reached "
+                    f"{sum(sent)} of {len(sent)} recipients"
+                )
 
             if success:
                 logger.info(f"Email report sent successfully for website {website_id}")

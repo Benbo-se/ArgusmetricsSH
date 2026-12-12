@@ -688,22 +688,31 @@ function countUpStats(root) {
             tile.classList.add('stat-bump');
         }
 
-        const finalText = el.textContent;
+        // The count is drawn beside the number, never written over it: the
+        // element's text is the server's figure from the first moment to the
+        // last, and what moves is an attribute that the stylesheet paints in
+        // its place (.is-counting in theme.css). A page read while it counted,
+        // by a screen reader, a copy, a link preview or a script, used to get
+        // whatever the count had reached: 8 visitors on the way to 30 (#313).
         const start = performance.now();
         const duration = 700;
+        const done = () => {
+            el.classList.remove('is-counting');
+            el.removeAttribute('data-counting');
+        };
         const step = (now) => {
             const k = Math.min(1, (now - start) / duration);
+            if (k >= 1 || !el.classList.contains('is-counting')) return done();
             const eased = 1 - Math.pow(1 - k, 3);
-            el.textContent = k < 1
-                ? formatStatValue(from + (target.value - from) * eased, target.decimals, target.suffix)
-                : finalText;
-            if (k < 1) requestAnimationFrame(step);
+            el.setAttribute('data-counting', formatStatValue(from + (target.value - from) * eased, target.decimals, target.suffix));
+            requestAnimationFrame(step);
         };
-        el.textContent = formatStatValue(from, target.decimals, target.suffix);
+        el.setAttribute('data-counting', formatStatValue(from, target.decimals, target.suffix));
+        el.classList.add('is-counting');
         requestAnimationFrame(step);
-        // And if the tab is hidden mid-count, the server's text still lands:
-        // timers run in a hidden tab, animation frames do not.
-        setTimeout(() => { el.textContent = finalText }, duration + 200);
+        // And if the tab is hidden mid-count the paint still ends: timers run
+        // in a hidden tab, animation frames do not.
+        setTimeout(done, duration + 200);
     });
 }
 

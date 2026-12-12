@@ -15,7 +15,7 @@ from sqlalchemy import func, and_, case, distinct, select
 from app.models.pageview import Pageview
 from app.models.website import Website
 from app.services.traffic_sources import classify_channel, own_referrer_regex
-from app.services.filters import PAGE_PATH, FilterSet, counted, left_out
+from app.services.filters import PAGE_PATH, FilterSet, counted, engaged_row, left_out
 from app.services.visitor_dimensions import dimension_reports
 from app.utils.date_helpers import (
     DEFAULT_TIMEZONE, as_utc, hour_start, local_date, sql_local_day, sql_local_hour,
@@ -324,6 +324,19 @@ class AnalyticsQueryService:
                 and_(*base_conditions)
             ).scalar()
 
+            # How many of them did anything (#298). A visitor counts when
+            # the tracker reported a key, a pointer or a touch on one of
+            # their pageviews, or a scroll depth, which is all that rows
+            # older than that report have to go on. The second value says
+            # whether any such report exists in the period, so the page can
+            # call the number what it is.
+            engaged_visitors, engagement_reported = self.db.query(
+                func.count(distinct(Pageview.visitor_hash)).filter(engaged_row()),
+                func.bool_or(Pageview.engaged),
+            ).filter(
+                and_(*base_conditions)
+            ).one()
+
             # Top pages
             # avg_scroll comes along for free: it is the same grouping, and
             # the column has been written on every pageview since the tracker
@@ -480,6 +493,8 @@ class AnalyticsQueryService:
             stats = {
                 "total_pageviews": total_pageviews or 0,
                 "unique_visitors": unique_visitors or 0,
+                "engaged_visitors": engaged_visitors or 0,
+                "engagement_reported": bool(engagement_reported),
                 **visit_stats,
                 "avg_scroll_depth": (
                     round(float(avg_scroll_depth))
@@ -791,6 +806,23 @@ class AnalyticsQueryService:
                 }
             }
 
+    #: How far back the live card's minute bars reach (#206).
+    LIVE_MINUTES = 30
+
+    def _pageviews_per_minute(self, website_id: int, now: datetime) -> List[int]:
+        """Pageviews in each of the last LIVE_MINUTES minutes, oldest first,
+        the current minute last and still filling."""
+        this_minute = now.replace(second=0, microsecond=0)
+        first = this_minute - timedelta(minutes=self.LIVE_MINUTES - 1)
+        minute = func.date_trunc('minute', Pageview.timestamp)
+        rows = self.db.query(minute, func.count(Pageview.id)).filter(
+            Pageview.website_id == website_id,
+            Pageview.timestamp >= first,
+            counted(website_id),
+        ).group_by(minute).all()
+        counts = {as_utc(m).replace(second=0, microsecond=0): n for m, n in rows}
+        return [counts.get(first + timedelta(minutes=i), 0) for i in range(self.LIVE_MINUTES)]
+
     def get_realtime_stats(
         self,
         website_id: int
@@ -848,7 +880,8 @@ class AnalyticsQueryService:
             stats = {
                 "current_visitors": current_visitors or 0,
                 "recent_pageviews": recent_pageviews or 0,
-                "live_visitors": live_visitors
+                "live_visitors": live_visitors,
+                "per_minute": self._pageviews_per_minute(website_id, now),
             }
 
             logger.debug(

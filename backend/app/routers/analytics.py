@@ -7,11 +7,12 @@ Provides endpoints for:
 - GET /realtime/{website_id} - Get realtime statistics (authentication required)
 """
 import logging
-from typing import Optional
+from typing import List, Optional
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, status, Request, Header, Cookie
+from fastapi import APIRouter, Depends, HTTPException, status, Request, Header, Cookie, Query
 
 from app.services.usage_service import LIMIT_MESSAGE
+from app.services.analytics_recording_service import BLOCKED_MESSAGE
 from app.services import visitor_dimensions
 from app.services.filters import FilterSet, counted
 from app.utils.date_helpers import as_utc, parse_api_window, site_timezone
@@ -25,6 +26,7 @@ from app.services.token_service import TokenService
 from app.services.alert_service import AlertService
 from app.schemas.analytics import (
     ScrollDepthRequest,
+    EngagedRequest,
     PageviewTrackRequest,
     PageviewTrackResponse,
     DashboardStatsResponse,
@@ -38,6 +40,7 @@ from app.schemas.analytics import (
     ApiTokenResponse,
     ApiTokenListItem,
     AlertSettingsUpdate,
+    WebhookTestRequest,
     AlertSettingsResponse,
     CustomEventsSummary,
     CustomEventDetail,
@@ -166,6 +169,47 @@ def hosting_reason(db: Session, tracking_code: str, client_ip: str) -> Optional[
     return None
 
 
+def blocked_reason(
+    db: Session, tracking_code: str, client_ip: str, hostname: Optional[str] = None
+) -> Optional[str]:
+    """Which of the website's own rules leaves this request out, or None (#221).
+
+    For what is recorded without a pageview: an event, a goal, a purchase.
+    Those carry an address and a hostname and no page or referrer, so the
+    rules on address, country and hostname are the ones that can apply. A
+    pageview is checked where it is recorded, with everything it carries.
+
+    Counts the request against the rule. Fails open, as hosting_reason does
+    and for the same reason.
+    """
+    from app.services import block_rules
+    from app.services.analytics_recording_service import AnalyticsRecordingService
+    from app.services.website_lookup import resolve_tracking_code
+
+    try:
+        website = resolve_tracking_code(db, tracking_code)
+        if not website or not website.block_rules:
+            return None
+        rule = block_rules.matching_rule(
+            website.block_rules,
+            ip=client_ip,
+            country=(
+                (lambda: AnalyticsRecordingService(db)._get_country_from_ip(client_ip))
+                if client_ip else None
+            ),
+            hostname=hostname,
+        )
+        if rule is None:
+            return None
+        block_rules.note_hit(db, rule, website.id)
+        db.commit()
+        return block_rules.describe(rule)
+    except Exception as e:  # noqa: BLE001
+        db.rollback()
+        logger.warning(f"Block-rule check failed, recording anyway: {e}")
+    return None
+
+
 def get_analytics_service(db: Session = Depends(get_db)) -> AnalyticsService:
     """Dependency to get AnalyticsService instance."""
     return AnalyticsService(db)
@@ -282,7 +326,8 @@ async def get_current_user_or_token(
                 set_rls_context(db, context="user", user_email=user.email)
 
                 token_obj = db.query(ApiToken).filter(
-                    ApiToken.token == token_hash
+                    ApiToken.token == token_hash,
+                    ApiToken.scope == ApiToken.SCOPE_READ,
                 ).first()
                 if token_obj:
                     token_obj.last_used_at = datetime.now(timezone.utc)
@@ -380,6 +425,7 @@ async def _tell_debug_console(
 async def _tell_live_dashboards(
     db, tracking_code: str, kind: str, path: Optional[str] = None,
     event_name: Optional[str] = None,
+    goal_ids: Optional[List[int]] = None,
 ) -> None:
     """Tell the website's open dashboards that something was just recorded.
 
@@ -412,11 +458,17 @@ async def _tell_live_dashboards(
             # Only looked up here, with someone listening.
             from app.models.goal import Goal
 
-            goal = db.query(Goal).filter(
-                Goal.website_id == website.id, Goal.event_name == event_name
-            ).first()
+            # Which goals converted, when the caller knows: one event may
+            # carry several goals that ask for different properties, and
+            # only the ones it reached go up on the goals page.
+            converted = db.query(Goal).filter(
+                Goal.website_id == website.id,
+                Goal.id.in_(goal_ids) if goal_ids else Goal.event_name == event_name,
+            ).order_by(Goal.id).all()
             data["event_name"] = event_name
-            data["goal_name"] = goal.name if goal else event_name
+            data["goal_name"] = converted[0].name if converted else event_name
+            if goal_ids:
+                data["goal_ids"] = [g.id for g in converted]
 
         await manager.broadcast_to_website({"type": kind, "data": data}, website.id)
     except Exception as e:  # pragma: no cover - defensive by design
@@ -555,6 +607,12 @@ async def track_pageview(
     # pageview gets, so a crawler cannot find out which addresses are counted.
     labelled = success and analytics_service.last_pageview_kept_out
 
+    # Turned away by one of the website's own rules: nothing was stored.
+    blocked = analytics_service.last_pageview_blocked if success else None
+    if blocked:
+        await tell("skipped", blocked)
+        return PageviewTrackResponse(success=True, message=message)
+
     await tell(
         "recorded" if success else "refused",
         (f"{HOSTING_DETAIL}: stored, not counted" if labelled else None)
@@ -672,6 +730,58 @@ async def get_realtime_stats(
 # ============================================
 
 
+@router.post("/track-engaged", status_code=status.HTTP_200_OK,
+             dependencies=[Depends(check_track_rate_limit), Depends(use_tracking_context)])
+async def track_engaged(
+    request: Request,
+    body: EngagedRequest,
+    analytics_service: AnalyticsService = Depends(get_analytics_service),
+):
+    """Note that someone touched the page, on a pageview already recorded.
+
+    Sent once per pageview, at the first key, pointer, touch or scroll on a
+    visible page (#298). Not counted against the monthly limit, and refused
+    for the same reasons a pageview is, so nothing arrives here that was not
+    recorded there.
+
+    Answers 200 when no row matched: the pageview may have been refused, or
+    be older than the half hour the report may reach back.
+    """
+    client_ip = get_client_ip(request)
+    user_agent = get_user_agent(request)
+
+    async def tell(outcome, detail=None):
+        await _tell_debug_console(
+            analytics_service.db, body.tracking_code, "engaged", body.path,
+            client_ip, user_agent, outcome, detail, {},
+        )
+
+    if dnt_requested(request):
+        await tell("skipped", "Do Not Track")
+        return {"success": True, "message": "Tracking skipped (DNT)"}
+
+    bot = bot_reason(user_agent) or hosting_reason(
+        analytics_service.db, body.tracking_code, client_ip
+    )
+    if bot:
+        await tell("skipped", bot)
+        return {"success": True, "message": "Tracking skipped (Bot)"}
+
+    success, message = analytics_service.mark_engaged(
+        tracking_code=body.tracking_code,
+        path=body.path,
+        ip_address=client_ip,
+        user_agent=user_agent,
+    )
+
+    await tell("recorded" if success else "refused", None if success else message)
+
+    if not success:
+        raise HTTPException(status_code=_failure_status(message), detail=message)
+
+    return {"success": True, "message": message}
+
+
 @router.post("/track-scroll", status_code=status.HTTP_200_OK,
              dependencies=[Depends(check_track_rate_limit), Depends(use_tracking_context)])
 async def track_scroll(
@@ -756,13 +866,24 @@ async def create_goal(
     goal = analytics_service.create_goal(
         website_id=website_id,
         name=goal_data.name,
-        event_name=goal_data.event_name
+        event_name=goal_data.event_name,
+        path_pattern=goal_data.path_pattern,
+        value=goal_data.value,
+        currency=goal_data.currency,
+        event_properties=goal_data.event_properties,
+        daily_target=goal_data.daily_target,
     )
 
     if not goal:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Goal with this event name already exists"
+            detail=(
+                "Goal on this page already exists"
+                if goal_data.path_pattern is not None
+                else "A goal on this event with these properties already exists"
+                if goal_data.event_properties
+                else "Goal with this event name already exists"
+            )
         )
 
     return GoalResponse.model_validate(goal)
@@ -806,6 +927,18 @@ async def track_event(
         )
         return GoalConversionResponse(success=True, message="Tracking skipped (Bot)")
 
+    blocked = blocked_reason(
+        analytics_service.db, event_request.tracking_code, client_ip,
+        visitor_dimensions.hostname_from_origin(request.headers.get("origin")),
+    )
+    if blocked:
+        await _tell_debug_console(
+            analytics_service.db, event_request.tracking_code, "event", None,
+            client_ip, user_agent, "skipped", blocked,
+            {"event_name": event_request.event_name},
+        )
+        return GoalConversionResponse(success=True, message=BLOCKED_MESSAGE)
+
     properties = getattr(event_request, 'properties', None)
     recorded = []
 
@@ -830,7 +963,8 @@ async def track_event(
         tracking_code=event_request.tracking_code,
         event_name=event_request.event_name,
         ip_address=client_ip,
-        user_agent=user_agent
+        user_agent=user_agent,
+        properties=properties,
     )
 
     if goal_success:
@@ -853,6 +987,7 @@ async def track_event(
         await _tell_live_dashboards(
             analytics_service.db, event_request.tracking_code, "conversion",
             event_name=event_request.event_name,
+            goal_ids=analytics_service.converted_goal_ids,
         )
 
     # Most events have no goal behind them, so "Goal not found" is only worth
@@ -904,6 +1039,14 @@ async def track_ecommerce(
     if hosting:
         await tell("skipped", hosting)
         return EcommerceEventResponse(success=True, message="Tracking skipped (Bot)")
+
+    blocked = blocked_reason(
+        db, event_data.tracking_code, client_ip,
+        visitor_dimensions.hostname_from_origin(request.headers.get("origin")),
+    )
+    if blocked:
+        await tell("skipped", blocked)
+        return EcommerceEventResponse(success=True, message=BLOCKED_MESSAGE)
 
     ecommerce_service = EcommerceService(db)
     success, message, event_id = ecommerce_service.record_ecommerce_event(
@@ -1016,23 +1159,64 @@ async def update_goal(
     if not goal:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Goal not found")
 
-    # Check if new event_name conflicts with another goal
-    if goal_data.event_name != goal.event_name:
-        existing = db.query(Goal).filter(
-            Goal.website_id == website_id,
-            Goal.event_name == goal_data.event_name,
-            Goal.id != goal_id
-        ).first()
+    # Check if what the goal counts now conflicts with another goal
+    on_page = goal_data.path_pattern is not None
+    # What the goal would require of its event after this update: the new
+    # requirement when the request names one, else the one it has.
+    if on_page:
+        properties = None
+    elif "event_properties" in goal_data.model_fields_set:
+        properties = goal_data.event_properties
+    else:
+        properties = goal.event_properties
+    changed = (
+        goal_data.path_pattern != goal.path_pattern
+        or goal_data.event_name != goal.event_name
+        or (properties or None) != (goal.event_properties or None)
+    )
+    if changed:
+        if on_page:
+            existing = db.query(Goal).filter(
+                Goal.website_id == website_id,
+                Goal.path_pattern == goal_data.path_pattern,
+                Goal.id != goal_id,
+            ).first()
+        else:
+            existing = next((
+                g for g in db.query(Goal).filter(
+                    Goal.website_id == website_id,
+                    Goal.event_name == goal_data.event_name,
+                    Goal.id != goal_id,
+                )
+                if (g.event_properties or None) == (properties or None)
+            ), None)
 
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Another goal with this event name already exists"
+                detail=(
+                    "Another goal on this page already exists" if on_page
+                    else "Another goal with this event name already exists"
+                )
             )
 
-    # Update the goal
+    # Update the goal. What was counted before stays counted: the history is
+    # what happened under the old definition, and it is not rewritten.
     goal.name = goal_data.name
     goal.event_name = goal_data.event_name
+    goal.path_pattern = goal_data.path_pattern
+    goal.event_properties = properties or None
+    # Only when the request says something about it: a client that renames a
+    # goal through this endpoint, and was written before goals had a value,
+    # must not wipe the one somebody set on the goals page.
+    if "value" in goal_data.model_fields_set:
+        goal.value = goal_data.value
+        goal.currency = goal_data.currency
+    # The same for the target. A new target may be reached today already,
+    # so it is reported afresh.
+    if "daily_target" in goal_data.model_fields_set and goal_data.daily_target != goal.daily_target:
+        goal.daily_target = goal_data.daily_target
+        goal.target_alerted_on = None
 
     db.commit()
     db.refresh(goal)
@@ -1070,6 +1254,21 @@ async def delete_goal(
 # DATA EXPORT ENDPOINTS
 # ============================================
 
+#: What ?kind= may ask for. Pageviews when it says nothing, as before.
+EXPORT_KINDS = "^(pageviews|events|conversions|ecommerce)$"
+
+
+def _export_window(website_id, start_date, end_date, current_user, website_service):
+    website = website_service.get_website_by_id(website_id, current_user.email)
+    if not website:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Website not found or access denied")
+    _enforce_token_scope(current_user, website_id)
+    try:
+        return parse_api_window(start_date, end_date, site_timezone(website))
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid date format")
+
+
 @router.get("/export/{website_id}/csv")
 async def export_csv(
     website_id: int,
@@ -1077,74 +1276,30 @@ async def export_csv(
     x_api_token: Optional[str] = Header(None),
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
+    kind: str = Query("pageviews", pattern=EXPORT_KINDS,
+                      description="pageviews, events, conversions or ecommerce"),
     current_user: User = Depends(get_current_user_or_token),
     website_service: WebsiteService = Depends(get_website_service),
     db: Session = Depends(get_db)
 ):
-    """Export analytics data as CSV."""
+    """Every row of one kind in the period as CSV, newest first (#226).
+
+    Streamed in batches, with no cap: it used to stop at 10,000 pageviews.
+    The session stays open until the last row is written, which FastAPI
+    guarantees for a dependency with yield and a streaming response.
+    """
     from fastapi.responses import StreamingResponse
-    from app.models.pageview import Pageview
-    import io
-    import csv
+    from app.services import raw_export
 
-    logger.info(f"CSV export request: website_id={website_id}")
-
-    # Verify website ownership
-    website = website_service.get_website_by_id(website_id, current_user.email)
-    if not website:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Website not found or access denied")
-    _enforce_token_scope(current_user, website_id)
-
-    # Parse dates
-    try:
-        start, end = parse_api_window(start_date, end_date, site_timezone(website))
-    except ValueError:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid date format")
-
-    # Get pageviews
-    from sqlalchemy import and_
-    pageviews = db.query(Pageview).filter(
-        and_(
-            Pageview.website_id == website_id,
-            Pageview.timestamp >= start,
-            Pageview.timestamp <= end,
-            # The rows the dashboard counts, so the file adds up to it (#103).
-            counted(website_id)
-        )
-    ).order_by(Pageview.timestamp.desc()).limit(10000).all()
-
-    # Create CSV
-    output = io.StringIO()
-    writer = SafeWriter(output)
-    # New columns go last: a script reading this file by position keeps
-    # finding what it found before.
-    writer.writerow([
-        'Timestamp', 'Path', 'Referrer', 'Country', 'Device', 'Browser', 'Visitor Hash',
-        'Browser Version', 'OS', 'OS Version', 'Language', 'Hostname',
-    ])
-
-    for pv in pageviews:
-        writer.writerow([
-            pv.timestamp.isoformat(),
-            pv.path,
-            pv.referrer or '',
-            pv.country or '',
-            pv.device_type or '',
-            pv.browser or '',
-            pv.visitor_hash[:16] + '...',  # Truncate for privacy
-            pv.browser_version or '',
-            pv.os or '',
-            pv.os_version or '',
-            pv.language or '',
-            pv.hostname or '',
-        ])
-
-    output.seek(0)
-    filename = f"analytics_{website_id}_{start.strftime('%Y%m%d')}_{end.strftime('%Y%m%d')}.csv"
+    logger.info(f"CSV export request: website_id={website_id}, kind={kind}")
+    start, end = _export_window(website_id, start_date, end_date, current_user, website_service)
+    chosen = raw_export.KINDS[kind]
+    stem = "analytics" if kind == "pageviews" else kind
+    filename = f"{stem}_{website_id}_{start.strftime('%Y%m%d')}_{end.strftime('%Y%m%d')}.csv"
 
     return StreamingResponse(
-        io.BytesIO(output.getvalue().encode('utf-8')),
-        media_type="text/csv",
+        raw_export.csv_chunks(db, chosen, website_id, start, end),
+        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
 
@@ -1156,65 +1311,32 @@ async def export_json(
     x_api_token: Optional[str] = Header(None),
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
+    kind: str = Query("pageviews", pattern=EXPORT_KINDS,
+                      description="pageviews, events, conversions or ecommerce"),
     current_user: User = Depends(get_current_user_or_token),
     website_service: WebsiteService = Depends(get_website_service),
     db: Session = Depends(get_db)
 ):
-    """Export analytics data as JSON."""
-    from fastapi.responses import JSONResponse
-    from app.models.pageview import Pageview
-    from sqlalchemy import and_
+    """Every row of one kind in the period as JSON, newest first (#226).
 
-    logger.info(f"JSON export request: website_id={website_id}")
+    The same document as before for pageviews, total_pageviews and the
+    pageviews list, plus `kind` and `total`; streamed, with no cap.
+    """
+    from fastapi.responses import StreamingResponse
+    from app.services import raw_export
 
-    # Verify website ownership
-    website = website_service.get_website_by_id(website_id, current_user.email)
-    if not website:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Website not found or access denied")
-    _enforce_token_scope(current_user, website_id)
+    logger.info(f"JSON export request: website_id={website_id}, kind={kind}")
+    start, end = _export_window(website_id, start_date, end_date, current_user, website_service)
+    chosen = raw_export.KINDS[kind]
+    total = raw_export.count(db, chosen, website_id, start, end)
+    stem = "analytics" if kind == "pageviews" else kind
+    filename = f"{stem}_{website_id}_{start.strftime('%Y%m%d')}_{end.strftime('%Y%m%d')}.json"
 
-    # Parse dates
-    try:
-        start, end = parse_api_window(start_date, end_date, site_timezone(website))
-    except ValueError:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid date format")
-
-    # Get pageviews
-    pageviews = db.query(Pageview).filter(
-        and_(
-            Pageview.website_id == website_id,
-            Pageview.timestamp >= start,
-            Pageview.timestamp <= end,
-            # The rows the dashboard counts, so the file adds up to it (#103).
-            counted(website_id)
-        )
-    ).order_by(Pageview.timestamp.desc()).limit(10000).all()
-
-    # Convert to dict
-    data = {
-        "website_id": website_id,
-        "start_date": start.isoformat(),
-        "end_date": end.isoformat(),
-        "total_pageviews": len(pageviews),
-        "pageviews": [
-            {
-                "timestamp": pv.timestamp.isoformat(),
-                "path": pv.path,
-                "referrer": pv.referrer,
-                "country": pv.country,
-                "device": pv.device_type,
-                "browser": pv.browser,
-                "browser_version": pv.browser_version,
-                "os": pv.os,
-                "os_version": pv.os_version,
-                "language": pv.language,
-                "hostname": pv.hostname
-            }
-            for pv in pageviews
-        ]
-    }
-
-    return JSONResponse(content=data)
+    return StreamingResponse(
+        raw_export.json_chunks(db, chosen, website_id, start, end, total),
+        media_type="application/json",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
 
 
 # ============================================
@@ -1247,7 +1369,7 @@ async def create_api_token(
         )
 
     # Create token
-    result = token_service.create_token(website_id, token_data.name)
+    result = token_service.create_token(website_id, token_data.name, token_data.scope)
     if not result:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to create token")
 
@@ -1350,13 +1472,58 @@ async def update_alert_settings(
     settings = alert_service.update_settings(
         website_id,
         settings_data.spike_threshold,
-        settings_data.email_enabled
+        settings_data.email_enabled,
+        drop_enabled=settings_data.drop_enabled,
+        goal_quiet_enabled=settings_data.goal_quiet_enabled,
+        webhook_url=settings_data.webhook_url,
+        change_webhook=settings_data.webhook_url is not None,
     )
 
     if not settings:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Settings not found")
 
     return AlertSettingsResponse.model_validate(settings)
+
+
+#: Test alerts one account may send per minute. Each is a request this server
+#: makes to an address somebody typed.
+WEBHOOK_TESTS_PER_MINUTE = 5
+
+
+@router.post("/alerts/{website_id}/test-webhook")
+async def test_alert_webhook(
+    website_id: int,
+    body: WebhookTestRequest,
+    current_user: User = Depends(get_current_user),
+    alert_service: AlertService = Depends(get_alert_service),
+    website_service: WebsiteService = Depends(get_website_service),
+    db: Session = Depends(get_db),
+):
+    """Post a test alert to an address, so the owner sees it arrive before
+    relying on it. Admin or owner. Answers 200 either way, with whether it
+    was delivered and what the address said."""
+    role = TeamService(db).check_website_access(current_user.email, website_id)
+    if not role or role not in [MemberRole.OWNER, MemberRole.ADMIN]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You need admin or owner access to test a webhook"
+        )
+    website = website_service.get_website_by_id(website_id, current_user.email)
+    if not website:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Website not found or access denied")
+
+    from app.middleware.rate_limit import rate_limiter
+
+    if rate_limiter.is_rate_limited(
+        f"webhook-test:{current_user.email}", limit=WEBHOOK_TESTS_PER_MINUTE, window_seconds=60
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="That is a lot of tests. Try again in a minute.",
+        )
+
+    delivered, detail = alert_service.send_test_webhook(website_id, website.name, body.webhook_url)
+    return {"delivered": delivered, "detail": detail}
 
 
 # ============================================

@@ -6,8 +6,8 @@ Defines request and response models for:
 - Dashboard statistics
 - Realtime analytics
 """
-from pydantic import BaseModel, Field, field_validator
-from typing import Optional, Dict, List, Any
+from pydantic import BaseModel, Field, field_validator, model_validator
+from typing import Optional, Dict, List, Any, Literal
 from datetime import datetime
 
 # Limits for custom-event / goal-conversion ``properties`` payloads. These cap
@@ -443,6 +443,14 @@ class DashboardStatsResponse(BaseModel):
         description="Number of unique visitors in period",
         ge=0
     )
+    engaged_visitors: Optional[int] = Field(
+        None,
+        description=(
+            "Visitors who did something on a page: a key, a pointer, a touch "
+            "or a scroll. The rest opened a page and nothing more was seen."
+        ),
+        ge=0
+    )
     top_pages: List[TopPageItem] = Field(
         default_factory=list,
         description="List of top viewed pages"
@@ -562,6 +570,11 @@ class RealtimeStatsResponse(BaseModel):
         description="List of recent visitor activity",
         max_length=50
     )
+    per_minute: List[int] = Field(
+        default_factory=list,
+        description="Pageviews in each of the last 30 minutes, oldest first, the current minute last",
+        max_length=30
+    )
 
     class Config:
         json_schema_extra = {
@@ -582,9 +595,13 @@ class GoalCreate(BaseModel):
     """
     Schema for creating a new goal.
 
+    A goal counts an event the site sends, or a page a visitor reaches. One
+    of `event_name` and `path_pattern`, never both.
+
     Attributes:
         name: Human-readable goal name (e.g., "Newsletter Signup")
         event_name: Event identifier for tracking (e.g., "newsletter_signup")
+        path_pattern: The page that counts (e.g., "/thanks", "/order/*/done")
     """
     name: str = Field(
         ...,
@@ -593,14 +610,82 @@ class GoalCreate(BaseModel):
         max_length=255,
         example="Newsletter Signup"
     )
-    event_name: str = Field(
-        ...,
-        description="Event identifier used in tracking code",
+    event_name: Optional[str] = Field(
+        None,
+        description="Event identifier used in tracking code, for a goal that counts an event",
         min_length=1,
         max_length=255,
         pattern="^[a-z0-9_]+$",
         example="newsletter_signup"
     )
+    path_pattern: Optional[str] = Field(
+        None,
+        description=(
+            "The page that counts, for a goal that counts a pageview. A path "
+            "without its query string, where * stands for anything."
+        ),
+        max_length=500,
+        example="/thanks"
+    )
+    value: Optional[float] = Field(
+        None,
+        description=(
+            "What one conversion is worth, for a site with no orders to measure "
+            "it by. With `currency`; null for none. Left out of an update, the "
+            "goal keeps the value it has."
+        ),
+        example=500,
+    )
+    currency: Optional[str] = Field(
+        None,
+        description="The currency `value` is in, three letters (SEK, EUR, USD)",
+        example="SEK",
+    )
+    daily_target: Optional[int] = Field(
+        None,
+        ge=1,
+        le=1_000_000_000,
+        description=(
+            "Conversions in one day, in the website's time zone, to be told "
+            "about by mail and webhook. Null for none. Left out of an update, "
+            "the goal keeps the target it has."
+        ),
+        example=50,
+    )
+    event_properties: Optional[Dict[str, Any]] = Field(
+        None,
+        description=(
+            "For a goal on an event: properties the event must carry to convert "
+            "it, compared as text ({\"plan\": \"pro\"}). At most five. Null or "
+            "empty for any event of the name. Left out of an update, the goal "
+            "keeps what it has."
+        ),
+        example={"plan": "pro"},
+    )
+
+    @model_validator(mode="after")
+    def _event_or_page(self):
+        from app.services.goals_service import (
+            normalise_event_properties, normalise_goal_value, normalise_path_pattern,
+        )
+
+        if (self.event_name is None) == (self.path_pattern is None):
+            raise ValueError("A goal counts an event or a page: give event_name or path_pattern, not both")
+        if self.path_pattern is not None:
+            self.path_pattern = normalise_path_pattern(self.path_pattern)
+            if self.event_properties:
+                raise ValueError("Properties belong to a goal on an event, not on a page")
+        properties = normalise_event_properties(self.event_properties)
+        if properties != self.event_properties:
+            self.event_properties = properties
+        value, currency = normalise_goal_value(self.value, self.currency)
+        # Assigned only when it changes: pydantic counts an assignment as a
+        # field given, and an update tells "left out" from "cleared" by that.
+        if value != self.value:
+            self.value = value
+        if currency != self.currency:
+            self.currency = currency
+        return self
 
     class Config:
         json_schema_extra = {
@@ -619,13 +704,19 @@ class GoalResponse(BaseModel):
         id: Goal ID
         website_id: Website ID
         name: Goal name
-        event_name: Event identifier
+        event_name: Event identifier, for a goal that counts an event
+        path_pattern: The page that counts, for a goal that counts a pageview
         created_at: When goal was created
     """
     id: int
     website_id: int
     name: str
-    event_name: str
+    event_name: Optional[str] = None
+    path_pattern: Optional[str] = None
+    value: Optional[float] = None
+    currency: Optional[str] = None
+    event_properties: Optional[Dict[str, str]] = None
+    daily_target: Optional[int] = None
     created_at: datetime
 
     class Config:
@@ -707,10 +798,17 @@ class GoalStatsItem(BaseModel):
     """
     goal_id: int
     name: str
-    event_name: str
+    event_name: Optional[str] = Field(default=None, description="For a goal on an event")
+    path_pattern: Optional[str] = Field(default=None, description="For a goal on a page")
+    event_properties: Optional[Dict[str, str]] = Field(
+        default=None, description="Properties the event must carry, for a goal on an event"
+    )
     conversions: int
     converters: int = Field(default=0, description="Unique visitors who converted at least once")
     conversion_rate: float = Field(description="Unique converters as a percentage of unique visitors (0-100)")
+    value: Optional[float] = Field(default=None, description="What one conversion is worth, as the goal says")
+    currency: Optional[str] = Field(default=None, description="The currency of value and worth")
+    worth: Optional[float] = Field(default=None, description="Conversions times value, for a goal with a value")
 
 
 class GoalStatsResponse(BaseModel):
@@ -741,6 +839,13 @@ class ApiTokenCreate(BaseModel):
         max_length=255,
         example="Production Server"
     )
+    scope: Literal["read", "events"] = Field(
+        default="read",
+        description=(
+            "What the token may do: 'read' reads this website's statistics, "
+            "'events' sends events through the server API and reads nothing."
+        ),
+    )
 
 
 class ApiTokenResponse(BaseModel):
@@ -755,6 +860,7 @@ class ApiTokenResponse(BaseModel):
     """
     id: int
     name: str
+    scope: str = "read"
     token: Optional[str] = Field(None, description="Only shown once on creation")
     created_at: datetime
 
@@ -774,6 +880,7 @@ class ApiTokenListItem(BaseModel):
     """
     id: int
     name: str
+    scope: str = "read"
     created_at: datetime
     last_used_at: Optional[datetime] = None
 
@@ -791,13 +898,49 @@ class AlertSettingsUpdate(BaseModel):
         spike_threshold: Traffic spike threshold multiplier (1.5 = 150%)
         email_enabled: Whether to send email alerts
     """
+    # Up to ten times, which is as far as the page's slider goes. The limit
+    # was 5.0, so the upper half of the slider saved nothing and said why
+    # only in a validation error.
     spike_threshold: float = Field(
         default=2.0,
         ge=1.5,
-        le=5.0,
+        le=10.0,
         description="Traffic spike threshold (1.5 = 150%, 2.0 = 200%)"
     )
     email_enabled: bool = Field(default=True)
+    # None leaves the stored value alone, for a client that predates them.
+    drop_enabled: Optional[bool] = Field(
+        default=None, description="Report an hour with no pageviews where there are always some"
+    )
+    goal_quiet_enabled: Optional[bool] = Field(
+        default=None, description="Report a goal that converts every day and has gone a day without"
+    )
+    webhook_url: Optional[str] = Field(
+        default=None, max_length=500,
+        description="Where alerts are also posted as JSON. An empty string removes it."
+    )
+
+    @field_validator("webhook_url")
+    @classmethod
+    def _a_public_https_address(cls, value):
+        if value is None or not value.strip():
+            return value if value is None else ""
+        from app.services.webhook_service import normalise_url
+
+        return normalise_url(value)
+
+
+class WebhookTestRequest(BaseModel):
+    """An address to send a test alert to, before or after saving it."""
+
+    webhook_url: str = Field(..., max_length=500)
+
+    @field_validator("webhook_url")
+    @classmethod
+    def _a_public_https_address(cls, value):
+        from app.services.webhook_service import normalise_url
+
+        return normalise_url(value)
 
 
 class AlertSettingsResponse(BaseModel):
@@ -814,6 +957,9 @@ class AlertSettingsResponse(BaseModel):
     spike_threshold: float
     email_enabled: bool
     alert_email: str
+    drop_enabled: bool = True
+    goal_quiet_enabled: bool = True
+    webhook_url: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -969,6 +1115,18 @@ class CustomEventDetail(BaseModel):
     unique_users: int
     events: List[CustomEventResponse] = Field(default_factory=list)
     property_breakdown: List[PropertyBreakdownItem] = Field(default_factory=list)
+
+
+class EngagedRequest(BaseModel):
+    """Completing a pageview with the fact that someone touched the page.
+
+    The request is the whole message: there is no value to send. Like the
+    scroll depth it carries no visitor identifier, and the row is found by
+    recomputing the hash from the request itself.
+    """
+
+    tracking_code: str = Field(..., description="The website's tracking code")
+    path: str = Field(..., description="The path the report belongs to")
 
 
 class ScrollDepthRequest(BaseModel):

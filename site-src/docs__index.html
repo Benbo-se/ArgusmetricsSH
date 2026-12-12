@@ -27,6 +27,9 @@
                         <a href="#custom-properties" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
                             Custom Properties
                         </a>
+                        <a href="#full-reports" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
+                            Full Reports
+                        </a>
                         <a href="#goals" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
                             Conversion Goals
                         </a>
@@ -42,6 +45,12 @@
                         <a href="#hosting-traffic" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
                             Crawlers & Hosting Traffic
                         </a>
+                        <a href="#blocking" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
+                            Blocking Traffic
+                        </a>
+                        <a href="#alerts" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
+                            Traffic Alerts
+                        </a>
                         <a href="#404-tracking" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
                             404 Error Tracking
                         </a>
@@ -53,6 +62,9 @@
                         </a>
                         <a href="#api" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
                             API Reference
+                        </a>
+                        <a href="#server-events" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
+                            Events from Your Server
                         </a>
                         <a href="#mcp" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
                             AI Assistants (MCP)
@@ -775,6 +787,20 @@ export default function Document() {
                         </div>
                     </section>
 
+                    <!-- Full reports -->
+                    <section id="full-reports" class="mb-12">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Every Row of a Report</h2>
+                        <p class="text-gray-700 mb-4">
+                            The lists on the analytics page show the ten largest rows. Under each one is a link to the report in full: every page, every referrer, every country, browser, operating system, language and hostname, and each campaign tag including content and term.
+                        </p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li>Each row has visitors, engaged visitors, pageviews and its share of the period's pageviews.</li>
+                            <li>Search within the report, sort by visitors or by pageviews, and page through fifty rows at a time.</li>
+                            <li>The period and the filters follow you from the analytics page, and a row opens the analytics page narrowed to it.</li>
+                            <li>"Download CSV" gives the rows as a file, up to 10,000, with the search and the sort applied.</li>
+                        </ul>
+                    </section>
+
                     <!-- Conversion Goals -->
                     <section id="goals" class="mb-12">
                         <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Conversion Goals</h2>
@@ -782,14 +808,46 @@ export default function Document() {
                             Track important business metrics like signups, purchases, or form submissions.
                         </p>
 
-                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Setting Up Goals</h3>
+                        <p class="text-gray-700 mb-4">
+                            A goal counts one of two things: a page a visitor reaches, or an event your site sends. The first needs no code at all.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">A goal on a page</h3>
+                        <p class="text-gray-700 mb-4">
+                            Most conversions end on a page of their own: the thank-you page after an order, the confirmation after a booking. Open "Goals", click "Create New Goal", choose "A page is visited" and give the path of that page. Every visit to it counts from then on.
+                        </p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li>The path is compared without the domain and without anything after a question mark, so <code>/thanks?order=17</code> reaches a goal on <code>/thanks</code>.</li>
+                            <li>A star stands for anything: <code>/order/*/done</code> matches <code>/order/1042/done</code>, and <code>/thanks*</code> matches <code>/thanks-for-booking</code>.</li>
+                            <li>A trailing slash makes no difference.</li>
+                            <li>Visits from before the goal existed are not counted, and changing the page later does not rewrite what was already counted.</li>
+                        </ul>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">A goal on an event</h3>
                         <ol class="list-decimal list-inside space-y-2 text-gray-700 ml-4 mb-4">
-                            <li>Go to your website dashboard</li>
-                            <li>Click "Goals" tab</li>
-                            <li>Click "Create Goal"</li>
-                            <li>Enter goal name (e.g., "signup", "purchase")</li>
-                            <li>Track events with that name</li>
+                            <li>Open "Goals" and click "Create New Goal"</li>
+                            <li>Choose "An event is sent"</li>
+                            <li>Enter the event name (e.g., "signup", "purchase")</li>
+                            <li>Send events with that name from your site, or from your server</li>
                         </ol>
+                        <p class="text-gray-700 mb-4">
+                            To count only some of those events, write the properties they must carry under "Only when the event has", one <code>name = value</code> a line, up to five. One event can then feed several goals: <code>purchase</code> with <code>plan = pro</code> is one goal and <code>plan = free</code> another. Values are compared as text, so <code>seats = 3</code> matches the number 3 and <code>trial = true</code> the boolean. Through the API it is <code>event_properties</code> on the goal, an object of names and values.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">A value per conversion</h3>
+                        <p class="text-gray-700 mb-4">
+                            A site without a shop has no orders to measure a goal by, but you usually know what a lead, a booking or a signup is worth to you. Give the goal a value and a currency, "500" and "SEK", and its card shows the conversions in the period times that value. It is optional, applies to the goal's whole history, and can be changed or emptied at any time. Through the API it is <code>value</code> and <code>currency</code> on the goal, and <code>worth</code> in the goal statistics.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Only the visitors who converted</h3>
+                        <p class="text-gray-700 mb-4">
+                            A goal is also a filter. Click its row in the Goals card on the analytics page, choose "Goal" in the Filter dialog, or follow "Their visits" on the goal's card, and every number on the page is about the visitors who reached it: where they came from, what they read, which device they used. "Goal is not" shows everybody else. In an address or the API it is <code>goal=</code> followed by the goal's id, and it combines with every other filter.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">What a goal card shows</h3>
+                        <p class="text-gray-700 mb-4">
+                            Conversions in the period, the share of the period's visitors who converted at least once, and a line over time. When the site records orders, the card also shows what the visitors who reached the goal went on to spend, net of refunds. The Campaigns page counts conversions and revenue per source, medium and campaign.
+                        </p>
 
                         <div class="bg-blue-50 border-l-4 border-blue-600 p-4 mb-4">
                             <p class="text-sm text-blue-900">
@@ -885,6 +943,7 @@ export default function Document() {
                         <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">What You See in the Dashboard</h3>
                         <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
                             <li><strong>UTM Campaigns</strong>: Table showing source, medium, campaign name, and visitor count</li>
+                            <li><strong>Campaigns</strong>, in the menu: every campaign side by side, with its visitors, how many were engaged, its conversions, its orders and its revenue. A conversion or an order belongs to a campaign when the visitor who made it arrived through it the same day</li>
                             <li><strong>Traffic Channels</strong>: Chart breaking down Paid, Organic Search, Direct, Social, Email, AI Assistants and Referral traffic</li>
                             <li><strong>Goals</strong>: Combine with conversion goals to see which campaigns actually convert</li>
                         </ul>
@@ -959,6 +1018,25 @@ export default function Document() {
                             This is a guess made from the shape of the text. It is a safety net, not a guarantee: a short token can slip through. For pages you know carry one, exclude them as above. If your real page names look like tokens and you want them kept, set <code>data-mask-path-tokens="false"</code>.
                         </p>
 
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6" id="hash-routing">Sites Routed After the #</h3>
+                        <p class="text-gray-700 mb-4">
+                            A single-page app is followed as the visitor moves through it, with nothing to set up. The exception is an app that keeps its route after the <code>#</code>, as in <code>/#/pricing</code>: every page there has the same path, so the whole site would be one page. Tell the script and it reads the route as the path it stands for:
+                        </p>
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-4 overflow-x-auto">
+                            <pre><code>&lt;script
+  defer
+  data-tracking-code="YOUR_CODE"
+  data-hash-routing="true"
+  src="https://your-argusmetrics-instance.com/static/tracker.min.js"
+&gt;&lt;/script&gt;</code></pre>
+                        </div>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li><code>/#/pricing</code> is counted as <code>/pricing</code>, and <code>/app/#!/users/7</code> as <code>/app/users/7</code>.</li>
+                            <li>Only a route that starts with a slash counts. An ordinary <code>#section</code> is a place on a page and stays one.</li>
+                            <li>Anything after a <code>?</code> inside the route is left out.</li>
+                            <li>Excluded pages, token masking, goals on a page and funnels all see the route as the path.</li>
+                        </ul>
+
                         <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">The Script on a Page More Than Once</h3>
                         <p class="text-gray-700 mb-4">
                             The script starts once per page. A second copy, from a tag manager firing twice or a router that renders the tag again on each navigation, does nothing, so page views are not counted double.
@@ -1000,6 +1078,107 @@ export default function Document() {
                         <p class="text-gray-700 mb-4">
                             The address ranges come from the public-domain file at <code>iptoasn.com</code>, which your server fetches once a week. No visitor address is sent anywhere: the file is downloaded and the lookup happens on your machine. Load it the first time with <code>./argus networks refresh</code>; until then nothing is labelled. Set <code>DATACENTER_FILTER=false</code> to turn both the download and the labelling off.
                         </p>
+                    </section>
+
+                    <!-- Blocking rules -->
+                    <section id="blocking" class="mb-12">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Blocking Traffic</h2>
+                        <p class="text-gray-700 mb-4">
+                            Some traffic is real and still not what you want to count: your own office, a developer's connection, a site that sends junk referrals, a country you do not sell to, the staging copy of your site. An owner or admin lists it under the website's Settings, in the section Blocked Traffic. Each rule belongs to one website.
+                        </p>
+                        <div class="overflow-x-auto mb-4">
+                            <table class="min-w-full text-sm text-left text-gray-700">
+                                <thead>
+                                    <tr class="border-b border-gray-200">
+                                        <th class="py-2 pr-4 font-semibold text-gray-900">Rule</th>
+                                        <th class="py-2 pr-4 font-semibold text-gray-900">You write</th>
+                                        <th class="py-2 font-semibold text-gray-900">What it leaves out</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="border-b border-gray-100">
+                                        <td class="py-2 pr-4">IP address</td>
+                                        <td class="py-2 pr-4"><code>203.0.113.7</code> or <code>203.0.113.0/24</code></td>
+                                        <td class="py-2">Everything from that address or range, IPv4 or IPv6. The widest range is a /8, or a /16 for IPv6.</td>
+                                    </tr>
+                                    <tr class="border-b border-gray-100">
+                                        <td class="py-2 pr-4">Country</td>
+                                        <td class="py-2 pr-4"><code>SE</code></td>
+                                        <td class="py-2">Everything from that country, by its two-letter code.</td>
+                                    </tr>
+                                    <tr class="border-b border-gray-100">
+                                        <td class="py-2 pr-4">Page</td>
+                                        <td class="py-2 pr-4"><code>/admin/*</code></td>
+                                        <td class="py-2">Pageviews of that path. <code>*</code> stands for anything, and the query string is not compared.</td>
+                                    </tr>
+                                    <tr class="border-b border-gray-100">
+                                        <td class="py-2 pr-4">Referrer</td>
+                                        <td class="py-2 pr-4"><code>spam.example</code></td>
+                                        <td class="py-2">Pageviews that arrive from that site or one of its subdomains.</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2 pr-4">Hostname</td>
+                                        <td class="py-2 pr-4"><code>staging.example.com</code></td>
+                                        <td class="py-2">Everything recorded on exactly that host, where your tracker also runs.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li>A request that matches a rule is not stored at all, and counts against nothing: no pageview, no visit, no goal, no monthly limit.</li>
+                            <li>Rules on address, country and hostname also leave out custom events, goals and ecommerce events. A page or a referrer is something only a pageview has, so those two rules act on pageviews.</li>
+                            <li>Each rule shows how many requests it has turned away and when the last one was. A rule that stays at nothing after you have visited the site yourself is a rule that does not match.</li>
+                            <li>The section shows the address you are at, with a button to use it, so leaving out your own visits takes one click.</li>
+                        </ul>
+                        <p class="text-gray-700 mb-4">
+                            A rule acts on what arrives after it is made. What was counted before it stays in the reports, and deleting a rule does not bring back what it turned away, since that was never stored. This is the difference from <a href="#hosting-traffic" class="text-blue-600 hover:underline">hosting traffic</a>, which is stored with a label and can be counted again.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            The address in a rule is one you typed. Visitors' addresses are still never stored: a request's address is compared with your rules in memory and dropped.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            To see a rule work, open the debug console and load your site: the line says <code>skipped</code> and names the rule. The response to the tracker says <code>Tracking skipped (Blocked)</code>, which is also visible in the browser's network tab.
+                        </p>
+                    </section>
+
+                    <!-- Traffic alerts -->
+                    <section id="alerts" class="mb-12">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Traffic Alerts</h2>
+                        <p class="text-gray-700 mb-4">
+                            Some things are worth hearing about without opening the dashboard: an hour far busier than usual, an hour with nothing at all, a goal that stops converting, and a goal that reaches the number you hoped for. An owner or admin switches alerts on under the website's Settings, in the section Traffic Alerts; a target is set on the goal itself. They are checked once an hour.
+                        </p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li><strong>A spike.</strong> The last hour is compared with the same hour of the day over the previous seven days, so a morning that is busy every day is not a spike. You choose how far above usual an hour has to be, from one and a half to ten times. At most one alert in six hours.</li>
+                            <li><strong>A silent hour.</strong> The last hour had no pageviews at all, and the same hour had some on every one of the previous seven days, five or more on average. On a site with steady traffic that nearly always means the tracking script is no longer on the page: a redesign, a new template, a consent tool. At most one alert a day, and it can be switched off on its own.</li>
+                            <li><strong>A goal that stops.</strong> A goal had no conversions in the last 24 hours, and had some in each of the seven 24-hour stretches before, three or more a day on average. The traffic can look perfectly normal while a checkout or a form is broken, and this is the alert that notices. At most one a day per goal, and it can be switched off on its own.</li>
+                            <li><strong>A daily target.</strong> On the goals page, a goal can say <em>Tell me when it reaches</em> a number of conversions in a day. The first hour the day's count reaches it, in the website's time zone, an alert goes out, once that day. It is asked for on the goal, so it does not wait for the Traffic Alerts switch.</li>
+                        </ul>
+                        <p class="text-gray-700 mb-4">
+                            Alerts are mailed to the website's owner. Traffic from <a href="#hosting-traffic" class="text-blue-600 hover:underline">hosting providers</a> and traffic your <a href="#blocking" class="text-blue-600 hover:underline">rules</a> leave out is not counted in the traffic alerts.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">To a Webhook</h3>
+                        <p class="text-gray-700 mb-4">
+                            Give the section an address and each alert is also posted there as JSON. The <code>text</code> field is the alert as one sentence, which is the field a chat channel's incoming webhook prints, so the same address works for a channel and for a program of your own. A webhook is enough on its own: an instance without a mail server can still tell you.
+                        </p>
+                        <pre class="bg-gray-900 text-gray-100 rounded-lg p-4 text-sm overflow-x-auto mb-4"><code>POST https://hooks.example.com/your-address
+Content-Type: application/json
+
+{
+  "text": "Example Shop recorded no pageviews in the last hour. This hour usually has about 12.",
+  "event": "traffic_drop",
+  "website": {"id": 14, "name": "Example Shop"},
+  "url": "https://your-instance/dashboard/website/14",
+  "sent_at": "2026-12-06T14:05:02+00:00",
+  "current_hour_views": 0,
+  "typical_hourly": 12.4
+}</code></pre>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li><code>event</code> is <code>traffic_spike</code>, <code>traffic_drop</code>, <code>goal_quiet</code>, <code>goal_target</code> or <code>test</code>. A spike also carries <code>threshold</code>. The two goal alerts carry <code>goal</code> with its <code>id</code> and <code>name</code>; a quiet goal has <code>conversions_last_24h</code> and <code>typical_daily</code>, a target <code>conversions_today</code> and <code>daily_target</code>.</li>
+                            <li>Answer with any 2xx within five seconds. Anything else counts as not delivered, a redirect included, and is not retried: the next check is an hour away.</li>
+                            <li>The address has to be <code>https</code> and on the public internet. An address inside your own network is refused, and so is a name that resolves to one.</li>
+                            <li>Send a test from the settings page before relying on it. The page shows what your address answered.</li>
+                        </ul>
                     </section>
 
                     <!-- 404 Tracking -->
@@ -1151,23 +1330,8 @@ argus.trackEcommerce('purchase', {
 
                         <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Server-Side Tracking (API)</h3>
                         <p class="text-gray-700 mb-4">
-                            You can also send ecommerce events directly from your backend. A backend at a hosting provider is treated as <a href="#hosting-traffic" class="text-blue-600 hover:underline">hosting traffic</a>, so turn that exclusion off for the website first, or the events are left out:
+                            An order is often only certain on your server, once the payment has gone through. Send it from there with the <a href="#server-events" class="text-blue-600 hover:underline">event API for servers</a>: it takes the same fields as <code>trackPurchase</code>, and when you pass the visitor's address and user agent along, the order lands on the same visitor as the pageviews, so a campaign filter finds it.
                         </p>
-                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-4 overflow-x-auto">
-                            <pre><code>POST /api/v1/analytics/track-ecommerce
-Content-Type: application/json
-
-{
-  "tracking_code": "YOUR_CODE",
-  "event_type": "purchase",
-  "event_name": "Product Purchase",
-  "transaction_id": "order-123",
-  "revenue": 99.99,
-  "currency": "USD",
-  "product_name": "Pro Plan",
-  "product_id": "plan_pro"
-}</code></pre>
-                        </div>
 
                         <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">What You See in the Dashboard</h3>
                         <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
@@ -1263,16 +1427,22 @@ Content-Type: application/json
                         </div>
 
                         <p class="text-gray-700 mb-4">
-                            A token belongs to one website and can only read. It answers 404 for every other website, including others you own.
+                            A token belongs to one website. One created to read can only read, and answers 404 for every other website, including others you own. Sending events takes a token of the other kind, see <a href="#server-events" class="text-blue-600 hover:underline">Events from Your Server</a>.
                         </p>
                         <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-6 overflow-x-auto">
                             <pre><code>GET /api/v1/analytics/stats/{website_id}?start_date=&amp;end_date=
 GET /api/v1/analytics/realtime/{website_id}
 GET /api/v1/analytics/goals/{website_id}?start_date=&amp;end_date=
 GET /api/v1/funnels/{funnel_id}/stats?days=30
-GET /api/v1/analytics/export/{website_id}/csv
-GET /api/v1/analytics/export/{website_id}/json</code></pre>
+GET /api/v1/analytics/export/{website_id}/csv?kind=pageviews
+GET /api/v1/analytics/export/{website_id}/json?kind=pageviews</code></pre>
                         </div>
+                        <p class="text-gray-700 mb-4">
+                            The export is every row in the period, newest first, with no limit, written as it is read so a year of a busy site does not have to fit in memory anywhere. <code>kind</code> is <code>pageviews</code> (the default), <code>events</code>, <code>conversions</code> or <code>ecommerce</code>. Pageviews keep the columns they always had, in the same order. The CSV carries a shortened daily visitor hash and the JSON none; there is nothing else about a visitor to carry. The same files are under Settings, Your Data.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            <code>realtime</code> answers with the visitors of the last five minutes, the latest pageviews, and <code>per_minute</code>: pageviews in each of the last 30 minutes, oldest first and the current minute last. It is the series the dashboard draws above its live visitors.
+                        </p>
                         <p class="text-gray-700 mb-4">
                             <code>start_date</code> and <code>end_date</code> take a date (<code>2026-08-01</code>) or an ISO 8601 time. A date is a day in the website's time zone, which is UTC until you choose another under Settings, and the end date includes the whole day. A time with an offset is taken as given. The time series in <code>stats</code> has a point per day; add <code>interval=hour</code> for a point per hour, on ranges of up to 31 days.
                         </p>
@@ -1306,6 +1476,84 @@ Content-Type: application/json
   }
 }</code></pre>
                         </div>
+                    </section>
+
+                    <!-- Server events -->
+                    <section id="server-events" class="mb-12">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Events from Your Server</h2>
+                        <p class="text-gray-700 mb-4">
+                            The tracking script reports what happens in the browser. Some things only your server knows: that a payment went through, that an account was created, that an order was picked up. The event API lets your server report them, and say which visitor they belong to.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">The Token</h3>
+                        <p class="text-gray-700 mb-4">
+                            Create an API token of the kind <strong>Send events</strong> in your website settings. It can write events to that one website and read nothing, so it is safe to keep in a web server's environment. A token created to read statistics is refused here, and this one is refused by the statistics API.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Sending</h3>
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-6 overflow-x-auto">
+                            <pre><code>curl -X POST "https://your-argusmetrics-instance.com/api/v1/analytics/events" \
+  -H "Authorization: Bearer YOUR_EVENTS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "events": [
+      {
+        "type": "ecommerce",
+        "event_type": "purchase",
+        "transaction_id": "order-1042",
+        "revenue": 349.00,
+        "currency": "SEK",
+        "ip": "203.0.113.24",
+        "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) ..."
+      },
+      {
+        "type": "event",
+        "name": "order_confirmed",
+        "properties": { "channel": "takeaway" },
+        "ip": "203.0.113.24",
+        "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) ..."
+      }
+    ]
+  }'</code></pre>
+                        </div>
+                        <p class="text-gray-700 mb-4">
+                            A request carries 1 to 100 events. There are three types:
+                        </p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li><code>event</code>: a custom event. Needs <code>name</code>, takes <code>properties</code>. If a goal has that event name, it converts.</li>
+                            <li><code>ecommerce</code>: a shop event. Needs <code>event_type</code>, and takes the fields <code>trackPurchase</code> takes. A purchase or refund needs <code>transaction_id</code> and <code>revenue</code>, and the same <code>transaction_id</code> sent twice counts once, so a retry is safe.</li>
+                            <li><code>pageview</code>: for a site that sends none from the browser. Needs <code>path</code> and the visitor, takes <code>referrer</code>, <code>language</code>, <code>hostname</code>, <code>screen_width</code> and the <code>utm_</code> fields.</li>
+                        </ul>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Saying Who the Visitor Was</h3>
+                        <p class="text-gray-700 mb-4">
+                            <code>ip</code> and <code>user_agent</code> are the visitor's, as your server saw them on the request that led to the event. Not your server's own. They are treated exactly as the tracking script's requests are: turned into a visitor hash that changes every day, a country and a browser family, and then discarded. Neither is stored.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            Because the hash is made the same way, the event lands on the same visitor as that person's pageviews from the same day. That is what lets you filter the dashboard on a campaign and see the orders it led to. A visitor who clicked an ad on Monday and ordered on Wednesday is two visitors, as everywhere else in Argusmetrics: nothing is kept in the browser to tie the days together.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            Send both or neither. Without them, from a payment provider's webhook for instance, an event or a shop event is still recorded and counted, as a visitor of its own with no country or device. It adds to totals and revenue, and a filter on campaign, source or country will not include it. A pageview always needs its visitor.
+                        </p>
+
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">The Answer</h3>
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-6 overflow-x-auto">
+                            <pre><code>{
+  "recorded": 1,
+  "skipped": 1,
+  "refused": 0,
+  "results": [
+    { "status": "recorded", "detail": null },
+    { "status": "skipped", "detail": "Bot: known pattern" }
+  ]
+}</code></pre>
+                        </div>
+                        <p class="text-gray-700 mb-4">
+                            One result per event, in the order you sent them. <code>skipped</code> means the event was left out on purpose: the user agent is a crawler's, or the address belongs to a <a href="#hosting-traffic" class="text-blue-600 hover:underline">hosting provider</a>. If every event comes back skipped as a bot, you are sending your HTTP client's user agent where the visitor's goes. <code>refused</code> means it could not be recorded, for the reason given: the domain is not verified, or the account is over its monthly limit.
+                        </p>
+                        <p class="text-gray-700 mb-4">
+                            A batch that is malformed is refused whole with 422, and the error says which event and which field. Fields the API does not know are an error, not ignored, so a misspelt <code>revenue</code> is caught the first time you run it. A missing or wrong token is 401. More than 600 requests a minute from one address is 429.
+                        </p>
                     </section>
 
                     <!-- MCP -->

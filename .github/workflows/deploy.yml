@@ -182,12 +182,29 @@ jobs:
             #    Host-headern måste vara BASE_URL:ens host — backendens
             #    TrustedHost-allowlist avvisar annars 127.0.0.1 med 400.
             BASE_HOST=$(grep -E '^BASE_URL=' docker/.env | sed -E 's#^BASE_URL=##; s#https?://##; s#/.*##')
+            #
+            #    "degraded" med databasen ansluten räknas som friskt (#189):
+            #    det betyder att ett bakgrundsjobb är försenat, och det var
+            #    det redan före deployen. Krävde vi "healthy" skulle ett
+            #    stannat jobb rulla tillbaka varje release, också den som
+            #    lagar jobbet. Det sägs som en varning i stället.
             OK=0
+            STALLED=""
             for i in $(seq 1 20); do
               BODY=$(curl -fsS -H "Host: ${BASE_HOST:-127.0.0.1}" "http://127.0.0.1:$WEB_PORT/health" 2>/dev/null || true)
-              if echo "$BODY" | grep -q '"status":"healthy"'; then OK=1; break; fi
+              case "$BODY" in
+                *'"status":"healthy"'*) OK=1; break ;;
+                *'"status":"degraded"'*'"database":"connected"'*)
+                  OK=1
+                  STALLED=${BODY##*\"stalled_jobs\":}
+                  STALLED=${STALLED%%]*}]
+                  break ;;
+              esac
               echo "väntar på health ($i/20)"; sleep 3
             done
+            if [ -n "$STALLED" ]; then
+              echo "::warning::Releasen svarar och databasen är ansluten, men /health säger degraded: försenade jobb $STALLED"
+            fi
 
             # 5. Auto-rollback om nya releasen inte blir frisk.
             if [ "$OK" != "1" ]; then

@@ -20,7 +20,16 @@ class ApiToken(Base):
         token: The actual token string (64 chars, hashed)
         created_at: When the token was created
         last_used_at: When the token was last used (for tracking)
+        scope: What the token may do. 'read' reads this website's statistics
+            and nothing else. 'events' sends events to it through the server
+            API and can read nothing. Never both: the two live in different
+            places, an assistant and a web server, and neither should hold
+            what the other needs.
     """
+
+    SCOPE_READ = "read"
+    SCOPE_EVENTS = "events"
+    SCOPES = (SCOPE_READ, SCOPE_EVENTS)
 
     __tablename__ = "api_tokens"
 
@@ -30,6 +39,7 @@ class ApiToken(Base):
     token = Column(String(128), nullable=False, unique=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     last_used_at = Column(DateTime(timezone=True), nullable=True)
+    scope = Column(String(16), nullable=False, default="read", server_default="read")
 
     # Index for fast token lookups
     __table_args__ = (

@@ -155,3 +155,32 @@ class TestTrafficAlerts:
         row = _job(engine, "traffic_alerts")
         assert row.consecutive_failures == before + 1, "a raising site was recorded as a success"
         assert "boom" in row.last_error
+
+    def test_the_hourly_job_reports_a_silent_hour(
+        self, engine, committed_site, monkeypatch, clean_job_row
+    ):
+        """check_traffic_drop existing proves nothing: the spike check existed
+        for months with no job calling it."""
+        from app.scheduled_tasks import traffic_alerts_task
+        from app.services.alert_service import AlertService
+
+        told = []
+        monkeypatch.setattr(AlertService, "check_traffic_spike", lambda self, website_id: None)
+        monkeypatch.setattr(
+            AlertService, "check_traffic_drop",
+            lambda self, website_id: (
+                {"website_id": website_id, "current_hour_views": 0, "typical_hourly": 12.0}
+                if website_id == committed_site else None
+            ),
+        )
+        monkeypatch.setattr(
+            AlertService, "send_drop_alert",
+            lambda self, website_id, drop_data, user_email, website_name: (
+                told.append((website_id, drop_data["typical_hourly"], user_email)) or True
+            ),
+        )
+
+        traffic_alerts_task()
+
+        assert [(site, typical) for site, typical, _ in told] == [(committed_site, 12.0)]
+        assert told[0][2].startswith("alerts-"), "the alert did not go to the owner"

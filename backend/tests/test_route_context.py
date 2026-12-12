@@ -18,7 +18,7 @@ import inspect
 import pytest
 
 from app.main import app
-from app.routers import analytics, auth, mcp_endpoint
+from app.routers import analytics, auth, mcp_endpoint, server_events
 
 # Dependencies that declare a context for everything beneath them.
 DECLARING_DEPENDENCIES = {
@@ -30,6 +30,10 @@ DECLARING_DEPENDENCIES = {
     # which follows Depends, so it is named here; test_mcp.py asserts on the
     # context the request actually ends up with.
     mcp_endpoint.authenticate_mcp_token,
+    # The event API for servers: resolves its token through a SECURITY
+    # DEFINER function and then declares the tracking context, the one the
+    # browser endpoints run in. test_server_events.py asserts on it.
+    server_events.authenticate_events_token,
 }
 
 # Routes that legitimately declare nothing, each with the reason. A route

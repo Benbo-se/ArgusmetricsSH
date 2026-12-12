@@ -49,11 +49,20 @@ class AnalyticsService:
         is left out of the statistics. See AnalyticsRecordingService."""
         return self._recording.last_pageview_kept_out
 
+    @property
+    def last_pageview_blocked(self) -> Optional[str]:
+        """Which of the website's own rules turned the last pageview away,
+        as a line for the debug console, or None."""
+        return self._recording.last_pageview_blocked
+
     def record_custom_event(self, *args, **kwargs) -> Tuple[bool, str]:
         return self._recording.record_custom_event(*args, **kwargs)
 
     def complete_scroll_depth(self, *args, **kwargs) -> Tuple[bool, str]:
         return self._recording.complete_scroll_depth(*args, **kwargs)
+
+    def mark_engaged(self, *args, **kwargs) -> Tuple[bool, str]:
+        return self._recording.mark_engaged(*args, **kwargs)
 
     # --- Dashboard queries ---
 
@@ -73,6 +82,11 @@ class AnalyticsService:
 
     def record_goal_conversion(self, *args, **kwargs) -> Tuple[bool, str]:
         return self._goals.record_goal_conversion(*args, **kwargs)
+
+    @property
+    def converted_goal_ids(self) -> List[int]:
+        """The goals the last record_goal_conversion converted."""
+        return self._goals.converted_goal_ids
 
     def get_goal_stats(self, *args, **kwargs) -> Dict:
         return self._goals.get_goal_stats(*args, **kwargs)

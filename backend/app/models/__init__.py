@@ -27,6 +27,7 @@ from app.models.waitlist import WaitlistEntry
 from app.models.account_invitation import AccountInvitation
 from app.models.account_usage import AccountUsage
 from app.models.annotation import Annotation
+from app.models.block_rule import BlockRule
 from app.models.two_factor_recovery_code import TwoFactorRecoveryCode
 
 __all__ = [
@@ -38,6 +39,7 @@ __all__ = [
     "AccountInvitation",
     "AccountUsage",
     "Annotation",
+    "BlockRule",
     "TwoFactorRecoveryCode",
     "Session",
     "Website",

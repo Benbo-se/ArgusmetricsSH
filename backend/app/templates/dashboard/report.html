@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}{{ website.name }} - {{ report.title }}{% endblock %}
+{% block navbar %}{% endblock %}
+{% block main_class %}{% endblock %}
+
+{% block content %}
+{% set active = 'analytics' %}
+{% include 'components/sidebar.html' with context %}
+{% set carried = ('&' ~ filter_query) if filter_query else '' %}
+{% set listing = ('&q=' ~ (search | urlencode) if search else '') ~ ('&sort=views' if sort == 'views' else '') %}
+{% macro shown(value) -%}
+{%- if report.name == 'country' -%}{{ value | country_name }}
+{%- elif report.name == 'referrer' -%}{{ value | replace('https://', '') | replace('http://', '') }}
+{%- else -%}{{ value }}{%- endif -%}
+{%- endmacro %}
+<div class="lg:pl-64">
+<div class="dash-page max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <div class="mb-6">
+        <p class="report-back"><a href="/dashboard/website/{{ website.id }}?{{ range_query }}{{ carried }}">&larr; Analytics</a></p>
+        <h1 class="text-3xl font-bold text-gray-900">{{ report.title }}</h1>
+        <p class="mt-2 text-gray-600" data-report-basis>
+            {{ website.name }}: {{ range_label | lower if selected_range != 'custom' else range_label }}.
+            {{ detail.row_count | format_number }} {{ 'matching ' if search }}row{{ '' if detail.row_count == 1 else 's' }},
+            out of {{ detail.total_visitors | format_number }} visitor{{ '' if detail.total_visitors == 1 else 's' }}
+            and {{ detail.total_views | format_number }} pageview{{ '' if detail.total_views == 1 else 's' }}.
+        </p>
+    </div>
+
+    <nav class="report-nav" aria-label="Reports">
+        {% for other in reports %}
+        <a href="/dashboard/website/{{ website.id }}/report/{{ other.name }}?{{ range_query }}{{ carried }}"{% if other.name == report.name %} aria-current="page"{% endif %}>{{ other.title }}</a>
+        {% endfor %}
+    </nav>
+
+    <div class="dash-toolbar" role="toolbar" aria-label="Period">
+        <div class="seg" role="group" aria-label="Quick ranges">
+            {% for value, label in [('today', 'Today'), ('7d', '7D'), ('30d', '30D'), ('90d', '90D'), ('mtd', 'Month'), ('365d', '12M')] %}
+            <a href="?range={{ value }}{{ carried }}{{ listing }}"{% if selected_range == value %} aria-current="true"{% endif %}>{{ label }}</a>
+            {% endfor %}
+        </div>
+        <form method="get" class="flex items-center gap-2" aria-label="Custom range">
+            <input type="hidden" name="range" value="custom">
+            {% for key, value in filters.query_items() %}
+            <input type="hidden" name="{{ key }}" value="{{ value }}">
+            {% endfor %}
+            {% if search %}<input type="hidden" name="q" value="{{ search }}">{% endif %}
+            {% if sort == 'views' %}<input type="hidden" name="sort" value="views">{% endif %}
+            <input type="date" name="start_date" value="{{ range_start }}" max="{{ site_today }}" aria-label="First day"
+                   class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+            <span class="text-sm text-gray-500">to</span>
+            <input type="date" name="end_date" value="{{ range_end }}" max="{{ site_today }}" aria-label="Last day"
+                   class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+            <button type="submit" class="tool-btn">Apply</button>
+        </form>
+    </div>
+
+    {% if filters %}
+    {% include 'dashboard/_filter_chips.html' %}
+    {% endif %}
+
+    <div class="camp-card">
+        <div class="camp-card-head">
+            <form method="get" class="report-search" role="search" aria-label="Search this report">
+                <input type="hidden" name="range" value="{{ selected_range }}">
+                {% if selected_range == 'custom' %}
+                <input type="hidden" name="start_date" value="{{ range_start }}">
+                <input type="hidden" name="end_date" value="{{ range_end }}">
+                {% endif %}
+                {% for key, value in filters.query_items() %}
+                <input type="hidden" name="{{ key }}" value="{{ value }}">
+                {% endfor %}
+                {% if sort == 'views' %}<input type="hidden" name="sort" value="views">{% endif %}
+                <input type="search" name="q" value="{{ search }}" maxlength="200"
+                       placeholder="{{ 'Country code contains' if report.name == 'country' else report.label ~ ' contains' }}"
+                       aria-label="{{ report.label }} contains" data-report-search
+                       class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                <button type="submit" class="tool-btn">Search</button>
+                {% if search %}<a href="{{ clear_link }}" class="report-clear">Clear</a>{% endif %}
+            </form>
+            <a href="{{ csv_link }}" class="tool-btn" data-report-csv title="These rows as a file, up to 10,000">Download CSV</a>
+        </div>
+
+        {% if not detail.rows %}
+        <p class="report-empty" data-report-empty>
+            {% if detail.page > 1 and detail.row_count %}
+            There is no page {{ detail.page }}. <a href="{{ first_link }}">Back to the first</a>.
+            {% elif search %}
+            Nothing here contains &ldquo;{{ search }}&rdquo;.
+            {% elif not report.unknown and detail.total_views %}
+            None of the period's pageviews carried a {{ report.label | lower }}.
+            {% else %}
+            No pageviews {{ 'match these filters' if filters else 'in this period' }}.
+            {% endif %}
+        </p>
+        {% else %}
+        <div class="camp-scroll">
+            <table class="camp-table report-table">
+                <thead>
+                    <tr>
+                        <th scope="col">{{ report.label }}</th>
+                        <th scope="col" class="num"{% if sort == 'visitors' %} aria-sort="descending"{% endif %}>
+                            <a href="{{ sort_links.visitors }}" title="Most visitors first">Visitors</a>
+                        </th>
+                        <th scope="col" class="num wide" title="Visitors who scrolled, clicked or typed">Engaged</th>
+                        <th scope="col" class="num"{% if sort == 'views' %} aria-sort="descending"{% endif %}>
+                            <a href="{{ sort_links.views }}" title="Most pageviews first">Views</a>
+                        </th>
+                        <th scope="col" class="num wide" title="This row's share of the period's pageviews">Share</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in detail.rows %}
+                    {% set of = top_views if sort == 'views' else top_visitors %}
+                    {% set amount = row.views if sort == 'views' else row.visitors %}
+                    <tr data-report-row>
+                        <th scope="row">
+                            {% if row.href %}
+                            <a href="{{ row.href }}" title="The analytics page for {{ row.value }}"><span class="camp-name">{{ shown(row.value) }}</span></a>
+                            {% else %}
+                            <span class="camp-name" title="{{ row.value }}">{{ shown(row.value) }}</span>
+                            {% endif %}
+                            {# An svg and not a styled span: the page's style-src allows
+                               no style attribute, and a width here is data. #}
+                            <svg class="camp-bar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="{{ [(amount / of * 100) | round(1), 1] | max if of else 0 }}" height="1" rx=".5"/></svg>
+                        </th>
+                        <td class="num{{ ' strong' if sort == 'visitors' }}">{{ row.visitors | format_number }}</td>
+                        <td class="num wide">{{ row.engaged | format_number }}</td>
+                        <td class="num{{ ' strong' if sort == 'views' }}">{{ row.views | format_number }}</td>
+                        <td class="num wide">{{ "%.1f" | format(row.share) }}%</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        {% if detail.pages > 1 and detail.rows %}
+        <nav class="report-pages" aria-label="Pages of rows">
+            {% if prev_link %}<a href="{{ prev_link }}" rel="prev" class="tool-btn">&larr; Previous</a>{% else %}<span class="tool-btn is-off" aria-disabled="true">&larr; Previous</span>{% endif %}
+            <span data-report-page>Page {{ detail.page }} of {{ detail.pages | format_number }}</span>
+            {% if next_link %}<a href="{{ next_link }}" rel="next" class="tool-btn">Next &rarr;</a>{% else %}<span class="tool-btn is-off" aria-disabled="true">Next &rarr;</span>{% endif %}
+        </nav>
+        {% endif %}
+    </div>
+
+    <ul class="camp-notes">
+        <li>A visitor is counted once per row and can be in several rows: someone who read five pages is a visitor of each.</li>
+        <li>The share is of all pageviews in the period{{ ' and the filters' if filters }}, so the rows of a searched list do not add up to 100%.</li>
+        {% if not report.unknown and report.name != 'page' %}
+        <li>Pageviews without a {{ report.label | lower }} are not listed here.</li>
+        {% endif %}
+    </ul>
+
+</div>
+</div>
+{% endblock %}

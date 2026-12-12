@@ -2,6 +2,18 @@
    Rendered through Jinja2 so visitor-controlled `path` and `country` are
    autoescaped (fixes stored XSS H9 / L19). `visitors` is a list of dicts with
    keys: country, path, time_ago. The country flag uses the country_flag filter. #}
+{% if minutes %}
+<figure class="live-minutes" data-live-minutes>
+    <svg viewBox="0 0 300 48" preserveAspectRatio="none" role="img"
+         aria-label="{{ minutes.total }} pageviews in the last {{ minutes.minutes }} minutes, per minute">
+        {% for bar in minutes.bars %}
+        <rect x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}" rx="1"
+              class="{{ 'is-empty' if bar.empty else ('is-now' if bar.ago == 0 else '') }}"><title>{{ bar.count }} {{ 'pageview' if bar.count == 1 else 'pageviews' }}, {{ 'this minute' if bar.ago == 0 else (bar.ago ~ ' min ago') }}</title></rect>
+        {% endfor %}
+    </svg>
+    <figcaption><span>{{ minutes.minutes }} min ago</span><span class="mid"><b>{{ "{:,}".format(minutes.total) }}</b> {{ 'pageview' if minutes.total == 1 else 'pageviews' }} in the last half hour</span><span>now</span></figcaption>
+</figure>
+{% endif %}
 {% if visitors %}
 <ul>
     {% for visitor in visitors %}

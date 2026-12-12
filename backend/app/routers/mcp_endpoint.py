@@ -202,6 +202,14 @@ class SiteList(BaseModel):
 class Overview(BaseModel):
     total_pageviews: int
     unique_visitors: int
+    engaged_visitors: Optional[int] = Field(
+        None,
+        description=(
+            "How many of the visitors did anything on a page: a key, a "
+            "pointer, a touch or a scroll. A count far below unique_visitors "
+            "means most of the traffic is probably automated."
+        ),
+    )
     timeseries: List[TimeseriesDataPoint] = Field(
         default_factory=list, description="Pageviews per day, or per hour"
     )
@@ -322,6 +330,7 @@ async def get_overview(
     return Overview(
         total_pageviews=stats.total_pageviews,
         unique_visitors=stats.unique_visitors,
+        engaged_visitors=stats.engaged_visitors,
         timeseries=stats.timeseries,
     )
 

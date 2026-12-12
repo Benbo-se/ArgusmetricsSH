@@ -9,7 +9,7 @@
     "size": "wc -c src/tracker.js dist/tracker.min.js && gzip -c dist/tracker.min.js | wc -c"
   },
   "devDependencies": {
-    "terser": "^5.44.0",
-    "acorn": "^8.11.0"
+    "acorn": "^8.11.0",
+    "terser": "^5.51.4"
   }
 }

@@ -389,6 +389,21 @@ document.addEventListener('alpine:init', () => {
         deletingGoal: null,
         name: '',
         eventName: '',
+        //: 'event' for a goal that counts something the site sends, 'page'
+        //: for one that counts a visit to a page.
+        kind: 'event',
+        pagePath: '',
+        //: The properties the event must carry, one "name = value" a line.
+        propertyLines: '',
+        //: What one conversion is worth, as typed: a string, empty for none.
+        value: '',
+        currency: '',
+        //: Conversions in a day to be told about, as typed; empty for none.
+        dailyTarget: '',
+        //: The currency the form starts with: the one the site's goals use,
+        //: or the one it sells in. From data-value-currency.
+        defaultCurrency: '',
+        pageQuery: '',
         //: True once the event name has been typed in directly, after which
         //: it stops following the label.
         eventNameEdited: false,
@@ -396,12 +411,31 @@ document.addEventListener('alpine:init', () => {
         // x-model targets. See modelFor.
         get formName() { return modelFor(this, 'name') },
         get formEventName() { return modelFor(this, 'eventName') },
+        get formPagePath() { return modelFor(this, 'pagePath') },
+        get formProperties() { return modelFor(this, 'propertyLines') },
+        get formValue() { return modelFor(this, 'value') },
+        get formCurrency() { return modelFor(this, 'currency') },
+        get formDailyTarget() { return modelFor(this, 'dailyTarget') },
+        get hasValueTyped() { return String(this.value ?? '').trim() !== '' },
+        get isEventKind() { return this.kind === 'event' },
+        get isPageKind() { return this.kind === 'page' },
+        get eventKindClass() { return this.kind === 'event' ? 'is-on' : '' },
+        get pageKindClass() { return this.kind === 'page' ? 'is-on' : '' },
+        get eventKindPressed() { return this.kind === 'event' ? 'true' : 'false' },
+        get pageKindPressed() { return this.kind === 'page' ? 'true' : 'false' },
+        chooseEvent() { this.kind = 'event' },
+        choosePage() { this.kind = 'page' },
         loading: false,
         error: null,
 
         init() {
             const el = document.getElementById('goals-data')
             this.goals = el ? JSON.parse(el.textContent) : []
+            this.defaultCurrency = this.$el.dataset.valueCurrency || ''
+            // The period and filters of this page, for the links on the cards.
+            this.pageQuery = this.$el.dataset.pageQuery || ''
+
+            this.currency = this.defaultCurrency
         },
 
         get hasGoals() { return this.goals.length > 0 },
@@ -432,6 +466,12 @@ document.addEventListener('alpine:init', () => {
             this.name = ''
             this.eventName = ''
             this.eventNameEdited = false
+            this.kind = 'event'
+            this.pagePath = ''
+            this.propertyLines = ''
+            this.value = ''
+            this.currency = this.defaultCurrency
+            this.dailyTarget = ''
             this.editingGoal = null
             this.error = null
         },
@@ -481,7 +521,15 @@ document.addEventListener('alpine:init', () => {
         openEdit(goal) {
             this.editingGoal = goal
             this.name = goal.name
-            this.eventName = goal.event_name
+            this.kind = goal.path_pattern ? 'page' : 'event'
+            this.pagePath = goal.path_pattern || ''
+            this.eventName = goal.event_name || ''
+            this.propertyLines = Object.entries(goal.event_properties || {})
+                .map(([key, wanted]) => `${key} = ${wanted}`)
+                .join('\n')
+            this.value = goal.value === null || goal.value === undefined ? '' : String(goal.value)
+            this.currency = goal.value_currency || this.defaultCurrency
+            this.dailyTarget = goal.daily_target ? String(goal.daily_target) : ''
             // Editing an existing goal: its event name is already the
             // customer's, and renaming the goal must not silently change the
             // name their site is sending.
@@ -566,7 +614,31 @@ document.addEventListener('alpine:init', () => {
         async saveGoal() {
             this.loading = true
             this.error = null
-            const body = { name: this.name, event_name: this.eventName }
+            const body = this.kind === 'page'
+                ? { name: this.name, path_pattern: this.pagePath.trim() }
+                : { name: this.name, event_name: this.eventName }
+            if (this.kind === 'event') {
+                // "name = value" a line, ":" as well; a line with neither is
+                // a name with no value, which the server refuses in words.
+                // Always sent, so emptying the field removes them.
+                const pairs = {}
+                for (const line of String(this.propertyLines || '').split('\n')) {
+                    if (!line.trim()) continue
+                    const at = line.search(/[=:]/)
+                    const key = (at === -1 ? line : line.slice(0, at)).trim()
+                    pairs[key] = at === -1 ? '' : line.slice(at + 1).trim()
+                }
+                body.event_properties = pairs
+            }
+            // Always sent, null for none: on an update, leaving it out would
+            // keep a value somebody has just emptied the field to remove.
+            // x-model on a number field may hand over a number or a string.
+            const typed = String(this.value ?? '').trim().replace(',', '.')
+            body.value = typed === '' ? null : Number(typed)
+            body.currency = typed === '' ? null : String(this.currency || '').trim().toUpperCase()
+            // The same for the target: emptying the field removes it.
+            const target = String(this.dailyTarget ?? '').trim()
+            body.daily_target = target === '' ? null : Number(target)
 
             try {
                 const editing = this.editingGoal
@@ -583,18 +655,44 @@ document.addEventListener('alpine:init', () => {
                 const data = await response.json()
 
                 if (!response.ok) {
-                    this.error = data.detail || data.message || 'Failed to save goal'
+                    // A refused field arrives as a list of problems, each
+                    // with the sentence the server wrote for the person
+                    // typing behind pydantic's own prefix.
+                    const first = Array.isArray(data.details) ? data.details[0] : null
+                    const refused = first && first.msg
+                        ? first.msg.replace(/^Value error, /, '')
+                        : null
+                    this.error = refused || data.detail || data.message || 'Failed to save goal'
                     return
                 }
 
+                // The API calls the value's currency `currency`; on the card
+                // that name is the currency of the converters' orders.
+                const own = {
+                    name: data.name,
+                    event_name: data.event_name,
+                    path_pattern: data.path_pattern,
+                    event_properties: data.event_properties,
+                    value: data.value,
+                    value_currency: data.currency,
+                    daily_target: data.daily_target,
+                }
                 if (editing) {
                     const index = this.goals.findIndex((g) => g.id === editing.id)
                     // Merged, not replaced: the API answers with the goal
                     // alone, and the card's numbers came with the page.
-                    if (index !== -1) this.goals[index] = { ...this.goals[index], ...data }
+                    if (index !== -1) this.goals[index] = { ...this.goals[index], ...own }
                 } else {
-                    this.goals.unshift({ conversions: 0, rate: null, spark: null, ...data })
+                    this.goals.unshift({
+                        id: data.id,
+                        created_at: data.created_at,
+                        conversions: 0,
+                        rate: null,
+                        spark: null,
+                        ...own,
+                    })
                 }
+                if (own.value_currency) this.defaultCurrency = own.value_currency
 
                 const message = editing
                     ? 'Goal updated successfully'
@@ -655,16 +753,33 @@ document.addEventListener('alpine:init', () => {
      * same thing for the same reason: openEdit(goal) is a call with an
      * argument and cannot appear in an attribute.
      */
+    /** 500 as "500", 12.5 as "12.50": cents only when there are any. */
+    function goalMoney(amount) {
+        const whole = Math.round(amount * 100) % 100 === 0
+        return Number(amount).toLocaleString('en-US', {
+            minimumFractionDigits: whole ? 0 : 2,
+            maximumFractionDigits: 2,
+        })
+    }
+
     Alpine.data('goalRow', () => ({
         // True for a moment after this goal converts (see liveConversions).
         justConverted: false,
         // Conversions that arrived while the page was open, on top of the
-        // thirty days the server counted.
+        // period the server counted. The page only listens when that period
+        // runs up to now and nothing is filtered (counts_live in the route).
         live: 0,
 
         init() {
             window.addEventListener('goal-converted', (event) => {
+                // A page goal has no event name, and an event without one
+                // must not be taken for it.
+                if (!this.goal.event_name) return
                 if (!event.detail || event.detail.eventName !== this.goal.event_name) return
+                // When the server says which goals converted, only those go
+                // up: one event can carry goals asking for other properties.
+                const ids = event.detail.goalIds
+                if (Array.isArray(ids) && !ids.includes(this.goal.id)) return
                 this.live += 1
                 this.justConverted = false
                 // A frame apart, so a second conversion restarts the pulse.
@@ -684,7 +799,16 @@ document.addEventListener('alpine:init', () => {
         // sound, so Edit opened an empty dialog and Update would have written
         // blanks over the goal.
         get rowName() { return this.goal.name },
-        get rowEventName() { return this.goal.event_name },
+        get rowEventName() { return this.goal.path_pattern || this.goal.event_name },
+        get rowKind() { return this.goal.path_pattern ? 'Page' : 'Event' },
+        get hasProperties() {
+            return !!this.goal.event_properties && Object.keys(this.goal.event_properties).length > 0
+        },
+        get rowProperties() {
+            return Object.entries(this.goal.event_properties || {})
+                .map(([key, wanted]) => `${key} = ${wanted}`)
+                .join(', ')
+        },
         get rowCreatedAt() {
             return new Date(this.goal.created_at).toLocaleDateString()
         },
@@ -693,10 +817,44 @@ document.addEventListener('alpine:init', () => {
         },
         get hasRate() { return this.goal.rate !== null && this.goal.rate !== undefined },
         get rowRate() { return `${this.goal.rate}% of visitors` },
+        // Conversions times the value set on the goal, live conversions
+        // included: the count beside it goes up, and so does this.
+        get hasWorth() { return this.goal.value !== null && this.goal.value !== undefined },
+        get hasTarget() { return !!this.goal.daily_target },
+        get rowTarget() {
+            return `Tells you at ${Number(this.goal.daily_target).toLocaleString('en-US')} a day`
+        },
+        get rowWorth() {
+            const count = (this.goal.conversions || 0) + this.live
+            return `${goalMoney(count * this.goal.value)} ${this.goal.value_currency || ''}`.trim()
+        },
+        get rowEach() {
+            return `worth, at ${goalMoney(this.goal.value)} ${this.goal.value_currency || ''} each`
+        },
+        // What this goal's converters went on to spend. Shown only when
+        // they ordered something: a site without a shop gets no empty line.
+        get hasRevenue() { return (this.goal.orders || 0) > 0 },
+        get rowRevenue() {
+            const amount = (this.goal.revenue || 0).toLocaleString('en-US', {
+                minimumFractionDigits: 2, maximumFractionDigits: 2,
+            })
+            return `${amount} ${this.goal.currency || ''}`.trim()
+        },
+        get rowOrders() {
+            const orders = this.goal.orders || 0
+            return `from ${orders.toLocaleString('en-US')} order${orders === 1 ? '' : 's'} by its converters`
+        },
         get hasSpark() { return !!this.goal.spark },
         get hasNoSpark() { return !this.goal.spark },
         get sparkLine() { return this.goal.spark ? this.goal.spark.line : '' },
         get sparkArea() { return this.goal.spark ? this.goal.spark.area : '' },
+        // The analytics page, over the same period, showing only the
+        // visitors who reached this goal.
+        get visitsHref() {
+            const params = new URLSearchParams(this.pageQuery)
+            params.set('goal', String(this.goal.id))
+            return `/dashboard/website/${window.WEBSITE_ID}?${params.toString()}`
+        },
         edit() { this.openEdit(this.goal) },
         confirmDelete() { this.openDelete(this.goal) },
     }))
@@ -1135,7 +1293,7 @@ document.addEventListener('alpine:init', () => {
                     detail: { message: `${name} just converted` },
                 }))
                 window.dispatchEvent(new CustomEvent('goal-converted', {
-                    detail: { eventName: message.data.event_name },
+                    detail: { eventName: message.data.event_name, goalIds: message.data.goal_ids },
                 }))
             }
             this.ws.onclose = () => {
@@ -1498,9 +1656,15 @@ document.addEventListener('alpine:init', () => {
                 )
                 const data = await response.json()
                 if (!response.ok) {
-                    this.errorMessage = data.detail || 'Failed to save settings'
+                    // A refused address comes back as a list of problems,
+                    // each with the server's sentence behind pydantic's prefix.
+                    const first = Array.isArray(data.details) ? data.details[0] : null
+                    const refused = first && first.msg ? first.msg.replace(/^Value error, /, '') : null
+                    this.errorMessage = refused || data.detail || 'Failed to save settings'
                     return
                 }
+                // As stored: one way of writing the list, whatever was typed.
+                if (data.email_reports_recipient) this.sendTo = data.email_reports_recipient
                 this.showSuccess = true
                 setTimeout(() => { this.showSuccess = false }, 3000)
             } catch (error) {
@@ -1641,13 +1805,325 @@ document.addEventListener('alpine:init', () => {
         },
     }))
 
+    /**
+     * API tokens on the settings page: the list, minting one, deleting one.
+     *
+     * The token itself exists in this component for as long as the page is
+     * open and nowhere else. The server keeps a hash.
+     */
+    Alpine.data('apiTokens', () => ({
+        websiteId: '',
+        tokens: [],
+        loaded: false,
+        name: '',
+        scope: 'read',
+        saving: false,
+        errorMessage: '',
+        createdToken: '',
+        createdName: '',
+
+        get chosenName() { return modelFor(this, 'name') },
+        get chosenScope() { return modelFor(this, 'scope') },
+
+        get hasTokens() { return this.tokens.length > 0 },
+        get hasNoTokens() { return this.loaded && this.tokens.length === 0 },
+        get hasCreated() { return !!this.createdToken },
+        get hasError() { return !!this.errorMessage },
+        get isSaving() { return this.saving },
+        get isNotSaving() { return !this.saving },
+        get saveClass() {
+            return this.saving
+                ? 'bg-gray-400 cursor-not-allowed'
+                : 'bg-blue-600 hover:bg-blue-700'
+        },
+
+        init() {
+            this.websiteId = this.$el.dataset.websiteId
+            this.load()
+        },
+
+        async load() {
+            try {
+                const response = await fetch(
+                    `/api/v1/analytics/tokens/${this.websiteId}`,
+                    { credentials: 'same-origin' },
+                )
+                if (response.ok) this.tokens = await response.json()
+            } catch (error) {
+                console.error('Error loading API tokens:', error)
+            } finally {
+                this.loaded = true
+            }
+        },
+
+        async create() {
+            if (this.saving || !this.name.trim()) return
+            this.saving = true
+            this.errorMessage = ''
+            try {
+                const response = await fetch(
+                    `/api/v1/analytics/tokens?website_id=${this.websiteId}`,
+                    {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name: this.name.trim(), scope: this.scope }),
+                    },
+                )
+                const data = await response.json()
+                if (!response.ok) {
+                    this.errorMessage =
+                        data.message || data.detail || 'Could not create the token'
+                    return
+                }
+                this.createdToken = data.token
+                this.createdName = data.name
+                this.name = ''
+                await this.load()
+            } catch (error) {
+                console.error('Error creating an API token:', error)
+                this.errorMessage = 'Network error. Please try again.'
+            } finally {
+                this.saving = false
+            }
+        },
+
+        async removeToken(id) {
+            this.errorMessage = ''
+            try {
+                const response = await fetch(
+                    `/api/v1/analytics/tokens/${id}?website_id=${this.websiteId}`,
+                    { method: 'DELETE', credentials: 'same-origin' },
+                )
+                if (!response.ok) {
+                    const data = await response.json()
+                    this.errorMessage =
+                        data.message || data.detail || 'Could not delete the token'
+                    return
+                }
+                await this.load()
+            } catch (error) {
+                console.error('Error deleting an API token:', error)
+                this.errorMessage = 'Network error. Please try again.'
+            }
+        },
+    }))
+
+    /** One token in the list. Prefixed getters for the reason teamMemberRow's are. */
+    Alpine.data('apiTokenRow', () => ({
+        asking: false,
+
+        get rowName() { return this.token.name },
+        get kindLabel() {
+            return this.token.scope === 'events' ? 'Sends events' : 'Reads statistics'
+        },
+        get kindClass() {
+            return this.token.scope === 'events' ? 'is-events' : 'is-read'
+        },
+        get createdAt() {
+            return new Date(this.token.created_at).toLocaleDateString()
+        },
+        get lastUsed() {
+            return this.token.last_used_at
+                ? 'last used ' + new Date(this.token.last_used_at).toLocaleDateString()
+                : 'never used'
+        },
+        get isAsking() { return this.asking },
+        get isNotAsking() { return !this.asking },
+
+        ask() { this.asking = true },
+        keep() { this.asking = false },
+        confirmDelete() {
+            this.asking = false
+            this.removeToken(this.token.id)
+        },
+    }))
+
+    /** The website's blocking rules (#221): a list, and a form to add one. */
+    const BLOCK_KINDS = {
+        ip: {
+            label: 'IP address',
+            field: 'Address or range',
+            placeholder: '203.0.113.7 or 203.0.113.0/24',
+            help: 'One address, or a range in CIDR form. For your own visits: the address your office or home connection has.',
+        },
+        country: {
+            label: 'Country',
+            field: 'Two-letter country code',
+            placeholder: 'SE',
+            help: 'The two-letter code, like SE, US or DE. Every visit from that country is left out.',
+        },
+        path: {
+            label: 'Page',
+            field: 'Page',
+            placeholder: '/admin/*',
+            help: 'A path, where * stands for anything: /admin/* is every page under /admin. Compared without the query string.',
+        },
+        referrer: {
+            label: 'Referrer',
+            field: 'Referring site',
+            placeholder: 'spam.example',
+            help: 'A site that sends you traffic you do not want counted. Its subdomains are left out too.',
+        },
+        hostname: {
+            label: 'Hostname',
+            field: 'Hostname',
+            placeholder: 'staging.example.com',
+            help: 'A host your tracker also runs on, like a staging or preview site. Exactly this host, not its subdomains.',
+        },
+    }
+
+    Alpine.data('blockRules', () => ({
+        websiteId: '',
+        ownAddress: '',
+        rules: [],
+        loaded: false,
+        kind: 'ip',
+        value: '',
+        saving: false,
+        errorMessage: '',
+
+        get chosenKind() { return modelFor(this, 'kind') },
+        get chosenValue() { return modelFor(this, 'value') },
+
+        get hasRules() { return this.rules.length > 0 },
+        get hasNoRules() { return this.loaded && this.rules.length === 0 },
+        get hasError() { return !!this.errorMessage },
+        get isSaving() { return this.saving },
+        get isNotSaving() { return !this.saving },
+        get saveClass() {
+            return this.saving
+                ? 'bg-gray-400 cursor-not-allowed'
+                : 'bg-blue-600 hover:bg-blue-700'
+        },
+        get valueLabel() { return BLOCK_KINDS[this.kind].field },
+        get valuePlaceholder() { return BLOCK_KINDS[this.kind].placeholder },
+        get kindHelp() { return BLOCK_KINDS[this.kind].help },
+        get canUseOwnAddress() {
+            return this.kind === 'ip' && !!this.ownAddress
+                && !this.rules.some((rule) => rule.kind === 'ip' && rule.value === this.ownAddress)
+        },
+
+        init() {
+            this.websiteId = this.$el.dataset.websiteId
+            this.ownAddress = this.$el.dataset.ownAddress || ''
+            this.load()
+        },
+
+        useOwnAddress() { this.value = this.ownAddress },
+
+        async load() {
+            try {
+                const response = await fetch(
+                    `/api/v1/block-rules?website_id=${this.websiteId}`,
+                    { credentials: 'same-origin' },
+                )
+                if (response.ok) this.rules = await response.json()
+            } catch (error) {
+                console.error('Error loading blocking rules:', error)
+            } finally {
+                this.loaded = true
+            }
+        },
+
+        async create() {
+            if (this.saving || !this.value.trim()) return
+            this.saving = true
+            this.errorMessage = ''
+            try {
+                const response = await fetch(
+                    `/api/v1/block-rules?website_id=${this.websiteId}`,
+                    {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ kind: this.kind, value: this.value.trim() }),
+                    },
+                )
+                const data = await response.json()
+                if (!response.ok) {
+                    // A refused value comes back as a validation error whose
+                    // message is a sentence written for this form.
+                    const first = data.details && data.details[0] && data.details[0].msg
+                    this.errorMessage = first
+                        ? first.replace(/^Value error, /, '')
+                        : (data.message || data.detail || 'Could not add the rule')
+                    return
+                }
+                this.value = ''
+                await this.load()
+            } catch (error) {
+                console.error('Error adding a blocking rule:', error)
+                this.errorMessage = 'Network error. Please try again.'
+            } finally {
+                this.saving = false
+            }
+        },
+
+        async removeRule(id) {
+            this.errorMessage = ''
+            try {
+                const response = await fetch(
+                    `/api/v1/block-rules/${id}?website_id=${this.websiteId}`,
+                    { method: 'DELETE', credentials: 'same-origin' },
+                )
+                if (!response.ok) {
+                    const data = await response.json()
+                    this.errorMessage =
+                        data.message || data.detail || 'Could not delete the rule'
+                    return
+                }
+                await this.load()
+            } catch (error) {
+                console.error('Error deleting a blocking rule:', error)
+                this.errorMessage = 'Network error. Please try again.'
+            }
+        },
+    }))
+
+    /** One rule in the list. Prefixed getters for the reason teamMemberRow's are. */
+    Alpine.data('blockRuleRow', () => ({
+        asking: false,
+
+        get kindLabel() { return (BLOCK_KINDS[this.rule.kind] || {}).label || this.rule.kind },
+        get rowValue() { return this.rule.label || this.rule.value },
+        // Whether the rule has ever done anything, which is the only way to
+        // know it was typed right.
+        get rowActivity() {
+            const since = 'Since ' + new Date(this.rule.created_at).toLocaleDateString()
+            if (!this.rule.hits) return since + ' · nothing turned away yet'
+            return since + ' · ' + this.rule.hits.toLocaleString('en-US')
+                + (this.rule.hits === 1 ? ' request' : ' requests') + ' turned away, last '
+                + new Date(this.rule.last_hit_at).toLocaleDateString()
+        },
+        get isAsking() { return this.asking },
+        get isNotAsking() { return !this.asking },
+
+        ask() { this.asking = true },
+        keep() { this.asking = false },
+        confirmDelete() {
+            this.asking = false
+            this.removeRule(this.rule.id)
+        },
+    }))
+
     Alpine.data('trafficAlerts', () => ({
         alertsOn: false,
         spikeThreshold: 2.0,
         websiteId: '',
 
+        dropOn: true,
+        goalQuietOn: true,
+        webhookUrl: '',
+        testing: false,
+        testResult: '',
+        testDelivered: false,
+
         get enabled() { return modelFor(this, 'alertsOn') },
         get threshold() { return modelFor(this, 'spikeThreshold') },
+        get dropEnabled() { return modelFor(this, 'dropOn') },
+        get goalQuietEnabled() { return modelFor(this, 'goalQuietOn') },
+        get webhook() { return modelFor(this, 'webhookUrl') },
         saving: false,
         showSuccess: false,
         errorMessage: '',
@@ -1656,6 +2132,52 @@ document.addEventListener('alpine:init', () => {
             this.websiteId = this.$el.dataset.websiteId
             this.alertsOn = this.$el.dataset.enabled === 'true'
             this.spikeThreshold = Number(this.$el.dataset.threshold || 2.0)
+            this.dropOn = this.$el.dataset.drop !== 'false'
+            this.goalQuietOn = this.$el.dataset.goalQuiet !== 'false'
+            this.webhookUrl = this.$el.dataset.webhook || ''
+        },
+
+        get isTesting() { return this.testing },
+        get isNotTesting() { return !this.testing },
+        get cannotTest() { return this.testing || !this.webhookUrl.trim() },
+        get hasTestResult() { return !!this.testResult },
+        get testClass() { return this.testDelivered ? 'text-green-700' : 'text-red-700' },
+
+        /** A refused address comes back as a validation error whose message
+         *  is a sentence written for this form. */
+        refusal(data, fallback) {
+            const first = data.details && data.details[0] && data.details[0].msg
+            return first
+                ? first.replace(/^Value error, /, '')
+                : (data.message || data.detail || fallback)
+        },
+
+        async testWebhook() {
+            if (this.cannotTest) return
+            this.testing = true
+            this.testResult = ''
+            try {
+                const response = await fetch(
+                    `/api/v1/analytics/alerts/${this.websiteId}/test-webhook`,
+                    {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ webhook_url: this.webhookUrl.trim() }),
+                    }
+                )
+                const data = await response.json()
+                this.testDelivered = response.ok && !!data.delivered
+                this.testResult = response.ok
+                    ? data.detail
+                    : this.refusal(data, 'Could not send the test')
+            } catch (error) {
+                console.error('Error testing the webhook:', error)
+                this.testDelivered = false
+                this.testResult = 'Network error. Please try again.'
+            } finally {
+                this.testing = false
+            }
         },
 
         get isEnabled() { return this.alertsOn },
@@ -1684,13 +2206,15 @@ document.addEventListener('alpine:init', () => {
                         body: JSON.stringify({
                             spike_threshold: parseFloat(this.spikeThreshold),
                             email_enabled: this.alertsOn,
+                            drop_enabled: this.dropOn,
+                            goal_quiet_enabled: this.goalQuietOn,
+                            webhook_url: this.webhookUrl.trim(),
                         }),
                     }
                 )
                 const data = await response.json()
                 if (!response.ok) {
-                    this.errorMessage =
-                        data.message || data.detail || 'Failed to save alert settings'
+                    this.errorMessage = this.refusal(data, 'Failed to save alert settings')
                     return
                 }
                 this.showSuccess = true
@@ -2620,6 +3144,9 @@ document.addEventListener('alpine:init', () => {
         get valueField() { return modelFor(this, 'filterValue') },
         get isOpen() { return this.filterOpen },
         get isProperty() { return this.filterDimension === 'property' },
+        // A goal is picked from a list of the site's goals, not typed.
+        get isGoal() { return this.filterDimension === 'goal' },
+        get isTyped() { return this.filterDimension !== 'goal' },
 
         toggle() { this.filterOpen = !this.filterOpen },
         close() { this.filterOpen = false },
@@ -2634,6 +3161,12 @@ document.addEventListener('alpine:init', () => {
             if (!this.operatorsFor(this.filterDimension).includes(this.filterOperator)) {
                 this.filterOperator = 'is'
             }
+            // The list shows its first goal as chosen, so the value is that
+            // goal until another is picked. Leaving the list, a goal's id is
+            // no value for anything else.
+            const choice = this.$root.querySelector('[data-goal-choice]')
+            if (this.isGoal) this.filterValue = choice ? choice.value : ''
+            else if (choice && this.filterValue === choice.value) this.filterValue = ''
         },
 
         addFilter() {
@@ -2689,8 +3222,6 @@ document.addEventListener('alpine:init', () => {
                 const data = await response.json()
                 if (response.ok) {
                     this.anomalies = data.anomalies || []
-                } else if (response.status === 402) {
-                    this.error = 'AI quota exhausted'
                 } else {
                     this.error = data.detail || 'Failed to fetch anomalies'
                 }
@@ -2728,6 +3259,7 @@ document.addEventListener('alpine:init', () => {
                 bot_attack: 'Bot Attack',
                 geographic_anomaly: 'Geographic Anomaly',
                 referrer_spam: 'Referrer Spam',
+                idle_surge: 'Automated Traffic',
             }[this.anomaly.type] || this.anomaly.type
         },
         get hasPageviews() { return !!this.anomaly.current_pageviews },

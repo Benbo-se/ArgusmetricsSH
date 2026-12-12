@@ -23,9 +23,16 @@ from app.models.funnel import Funnel
 from app.utils.security import generate_visitor_hash
 from app.services.website_lookup import resolve_tracking_code
 from app.services.usage_service import LIMIT_MESSAGE, may_record
-from app.services import visitor_dimensions
+from app.services import block_rules, visitor_dimensions
+from app.services.goals_service import record_page_goals
 
 logger = logging.getLogger(__name__)
+
+#: What a client is told when one of the website's own rules turned the
+#: request away. Said openly, unlike a hosting address: the rule is the
+#: owner's, and "why is my own visit not counted" should have an answer in
+#: the browser's network tab.
+BLOCKED_MESSAGE = "Tracking skipped (Blocked)"
 
 SENSITIVE_PARAMS = frozenset({
     'token', 'key', 'secret', 'password', 'pwd', 'passwd',
@@ -221,6 +228,37 @@ class AnalyticsRecordingService:
             logger.debug(f"Scroll depth {depth} recorded for website {website.id}")
         return True, "Recorded"
 
+    def mark_engaged(
+        self,
+        tracking_code: str,
+        path: str,
+        ip_address: str,
+        user_agent: str,
+    ) -> Tuple[bool, str]:
+        """Note that someone touched the page, on a pageview already written.
+
+        The same shape as complete_scroll_depth, for the same reasons: the
+        row exists since the page loaded, it is found by recomputing the
+        visitor hash from this request, and the change goes through a
+        function that decides for itself what may change. Here that is one
+        row, from unknown to true, and never back.
+
+        Costs nothing against the monthly limit. The visit was counted when
+        the page loaded, and a visitor who is really there should not cost
+        more than one who is not.
+        """
+        website = resolve_tracking_code(self.db, tracking_code)
+        if website is None or not website.is_active or not website.is_verified:
+            return False, "Invalid tracking code"
+
+        visitor_hash = self._generate_visitor_hash(ip_address, user_agent, website.domain)
+        self.db.execute(
+            text("SELECT argus_mark_engaged(:w, :h, :p)"),
+            {"w": website.id, "h": visitor_hash, "p": path},
+        ).scalar()
+        self.db.commit()
+        return True, "Recorded"
+
     def _generate_visitor_hash(self, ip_address: str, user_agent: str, website_domain: str) -> str:
         return generate_visitor_hash(ip_address, user_agent, website_domain)
 
@@ -333,6 +371,7 @@ class AnalyticsRecordingService:
         path = sanitize_path(path)
         logger.info(f"Recording pageview: tracking_code={tracking_code}, path={path}")
         self.last_pageview_kept_out = False
+        self.last_pageview_blocked = None
 
         try:
             # Resolved through a SECURITY DEFINER function, so the tracking
@@ -359,6 +398,26 @@ class AnalyticsRecordingService:
                     f"Blocking tracking until owner verifies DNS record."
                 )
                 return False, "Domain not verified. Please verify domain ownership via DNS before tracking."
+
+            # The website's own rules (#221). Before anything is derived from
+            # the request: a blocked pageview is not stored, not counted
+            # against the limit and starts no visit.
+            rule = block_rules.matching_rule(
+                website.block_rules,
+                ip=ip_address,
+                country=(
+                    (lambda: self._get_country_from_ip(ip_address))
+                    if ip_address else None
+                ),
+                path=path,
+                referrer=referrer,
+                hostname=hostname,
+            )
+            if rule is not None:
+                block_rules.note_hit(self.db, rule, website.id)
+                self.db.commit()
+                self.last_pageview_blocked = block_rules.describe(rule)
+                return True, BLOCKED_MESSAGE
 
             visitor_hash = self._generate_visitor_hash(ip_address, user_agent, website.domain)
             device_type = self._detect_device_type(screen_width, user_agent)
@@ -408,6 +467,7 @@ class AnalyticsRecordingService:
             # through a funnel.
             if not self.last_pageview_kept_out:
                 self._record_funnel_steps(website.id, path, visitor_hash)
+                self._record_page_goals(website.id, path, visitor_hash)
             self.db.commit()
 
             logger.info(
@@ -420,6 +480,21 @@ class AnalyticsRecordingService:
             self.db.rollback()
             logger.error(f"Error recording pageview: {e}", exc_info=True)
             return False, "Failed to record pageview"
+
+    def _record_page_goals(self, website_id: int, path: str, visitor_hash: str) -> None:
+        """Count this pageview towards the goals that are a page (#208).
+
+        Inside the pageview's transaction and behind a savepoint: a goal
+        problem must not cost the pageview, and a failed statement would
+        otherwise leave the transaction unusable for the commit that follows.
+        """
+        try:
+            with self.db.begin_nested():
+                reached = record_page_goals(self.db, website_id, path, visitor_hash)
+            if reached:
+                logger.info(f"Page goal reached: website_id={website_id}, goals={reached}")
+        except Exception as e:
+            logger.error(f"Error recording page goals: {e}", exc_info=True)
 
     def _record_funnel_steps(self, website_id: int, path: str, visitor_hash: str) -> None:
         """
@@ -490,9 +565,16 @@ class AnalyticsRecordingService:
         event_name: str,
         properties: Optional[Dict],
         ip_address: str,
-        user_agent: str
+        user_agent: str,
+        visitor_hash: Optional[str] = None,
     ) -> Tuple[bool, str]:
-        """Record a custom event with optional properties."""
+        """Record a custom event with optional properties.
+
+        `visitor_hash` is for the server API, when an event arrives without a
+        visitor's address and user agent: an order confirmed by a payment
+        provider's webhook has neither. The caller then supplies the hash,
+        and nothing is guessed about a device or a country nobody told us.
+        """
         logger.info(f"Recording custom event: tracking_code={tracking_code}, event={event_name}")
 
         try:
@@ -521,10 +603,11 @@ class AnalyticsRecordingService:
                 )
                 return False, "Domain not verified"
 
-            visitor_hash = self._generate_visitor_hash(ip_address, user_agent, website.domain)
-            device_type = self._detect_device_type(None, user_agent)
-            browser = self._detect_browser(user_agent)
-            country = self._get_country_from_ip(ip_address)
+            if visitor_hash is None:
+                visitor_hash = self._generate_visitor_hash(ip_address, user_agent, website.domain)
+            device_type = self._detect_device_type(None, user_agent) if user_agent else None
+            browser = self._detect_browser(user_agent) if user_agent else None
+            country = self._get_country_from_ip(ip_address) if ip_address else None
 
             path = properties.get('path') if properties else None
             referrer = properties.get('referrer') if properties else None

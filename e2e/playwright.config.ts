@@ -55,7 +55,7 @@ export default defineConfig({
     },
     {
       name: 'goaledit',
-      testMatch: /goaledit\.spec\.ts/,
+      testMatch: /goal(edit|value|filter|props|target)\.spec\.ts/,
       dependencies: ['auth'],
     },
     {
@@ -68,6 +68,21 @@ export default defineConfig({
       // tooltip on the canvas, which nothing but a browser can look at.
       name: 'annotations',
       testMatch: /annotations\.spec\.ts/,
+      dependencies: ['auth'],
+    },
+    {
+      // The settings page's API tokens, from minting one to it no longer
+      // working. Needs a browser for the page and a plain client for the
+      // token, which is how the two are used.
+      name: 'apitokens',
+      testMatch: /apitokens\.spec\.ts/,
+      dependencies: ['auth'],
+    },
+    {
+      // A website's blocking rules, from the settings page to a pageview
+      // that is not recorded.
+      name: 'blockrules',
+      testMatch: /(blockrules|alertwebhook)\.spec\.ts/,
       dependencies: ['auth'],
     },
     {

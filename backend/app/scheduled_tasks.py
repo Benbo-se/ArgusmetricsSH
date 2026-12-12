@@ -198,15 +198,41 @@ def traffic_alerts_task():
             for website in websites:
                 try:
                     spike = alert_service.check_traffic_spike(website.id)
-                    if not spike:
-                        continue
-                    if alert_service.send_spike_alert(
+                    if spike and alert_service.send_spike_alert(
                         website_id=website.id,
                         spike_data=spike,
                         user_email=website.user_email,
                         website_name=website.name,
                     ):
                         sent += 1
+                    # The opposite alarm (#217): an hour with nothing at all
+                    # where there is always something. Only for a verified
+                    # website, since one that never proved its domain records
+                    # nothing by design.
+                    drop = (
+                        alert_service.check_traffic_drop(website.id)
+                        if website.is_verified and not spike else None
+                    )
+                    if drop and alert_service.send_drop_alert(
+                        website_id=website.id,
+                        drop_data=drop,
+                        user_email=website.user_email,
+                        website_name=website.name,
+                    ):
+                        sent += 1
+                    # Goals (#217): a target reached today, and a goal that
+                    # converts every day and has gone a whole day without.
+                    if website.is_verified:
+                        for goal, count in alert_service.check_goal_targets(website):
+                            if alert_service.send_goal_target_alert(
+                                goal, count, website.user_email, website.name
+                            ):
+                                sent += 1
+                        for goal, usual in alert_service.check_quiet_goals(website.id):
+                            if alert_service.send_goal_quiet_alert(
+                                goal, usual, website.user_email, website.name
+                            ):
+                                sent += 1
                 except Exception as e:
                     # One bad site must not stop alerts for every other site,
                     # but the job still has to say that it failed.

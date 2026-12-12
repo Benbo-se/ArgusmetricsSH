@@ -1,8 +1,8 @@
 {#- Scene 3: a button click becomes a goal conversion. The request and the
     answer are what tracker.js sends and what /track-event returns when the
     event matches a goal. Not the debug console: it only streams pageviews. -#}
-<div class="an-wrap" data-loop="16" data-still="11">
-  <div class="an-canvas" role="img" aria-label="Animation: a visitor clicks Place order. One line of code sends an order_placed event, the server answers that it recorded a goal conversion, and the Order placed goal counts up from 41 to 42 conversions.">
+<div class="an-wrap" data-loop="20" data-still="12">
+  <div class="an-canvas" role="img" aria-label="Animation: a visitor clicks Place order. One line of code sends an order_placed event, the server answers that it recorded a goal conversion, and the Order placed goal counts up from 41 to 42 conversions. A click on the goal filters the dashboard to the 42 visitors who ordered: where they came from and which device they used.">
 
     <div class="an-card ag-shop">
       <div class="an-head"><span class="an-dots"></span><span>shop.example/checkout</span></div>
@@ -13,7 +13,7 @@
         <div class="ag-line tot"><span>Total</span><span>131 kr</span></div>
       </div>
       <span class="an-btn ag-order">Place order</span>
-      <div class="ag-thanks an-fade" data-t="4.2,15.2"><div><div class="chk"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 13l4 4L19 7"/></svg></div><b>Thank you, order placed</b></div></div>
+      <div class="ag-thanks an-fade" data-t="4.2,19.2"><div><div class="chk"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 13l4 4L19 7"/></svg></div><b>Thank you, order placed</b></div></div>
     </div>
 
     <div class="an-card ag-code an-mono">&lt;<span class="k">button</span>
@@ -42,11 +42,22 @@
       </table>
     </div>
 
-    <div class="an-cursor" data-path="0:300,500; 3.2:239,302c; 6:239,302; 7.2:700,330; 15.2:700,330; 15.8:300,500"
-         data-path-m="0:260,620; 3.2:260,193c; 6:260,193; 7.2:400,540; 15.2:400,540; 15.8:260,620"><svg viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#111827" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+    <div class="an-card ag-filt an-pop" data-t="9.2,19.2">
+      <div class="an-head"><span>shop.example &middot; analytics</span><span class="ag-chip">Goal <b>Order placed</b> &times;</span></div>
+      <div class="ag-fstats">
+        <div><small>Visitors</small><b data-count="9.4,.6,0,42">42</b></div>
+        <div><small>Top source</small><b>instagram.com</b></div>
+        <div><small>On a phone</small><b>71%</b></div>
+      </div>
+      <p class="ag-fnote an-hide-m">The graph, the pages, the countries: all of it now about the 42 who ordered.</p>
+    </div>
+
+    <div class="an-cursor" data-path="0:300,500; 3.2:239,302c; 6:239,302; 7.2:700,330; 8.8:560,318c; 19.2:560,318; 19.8:300,500"
+         data-path-m="0:260,620; 3.2:260,193c; 6:260,193; 7.2:400,540; 8.8:200,537c; 19.2:200,537; 19.8:260,620"><svg viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#111827" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
 
     <div class="an-cap" data-t=".4,4.1">One line of code on the button</div>
     <div class="an-cap" data-t="4.3,6.1">Two fields go out with the click</div>
-    <div class="an-cap" data-t="6.2,15.3">And counts toward the goal straight away</div>
+    <div class="an-cap" data-t="6.2,8.7">And counts toward the goal straight away</div>
+    <div class="an-cap" data-t="9,19.3">Click the goal, and see only those who reached it</div>
   </div>
 </div>
