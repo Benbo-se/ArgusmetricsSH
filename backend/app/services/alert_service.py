@@ -620,6 +620,91 @@ Argusmetrics
             logger.error(f"Error sending goal quiet alert: {e}", exc_info=True)
             return False
 
+    # --- the other anomalies (#217) --------------------------------------------
+
+    #: The detections that can be mailed, and what a mail calls each.
+    ANOMALY_KINDS = {
+        "geographic_anomaly": "A country that is rarely here",
+        "bot_attack": "Visitors loading pages like a program",
+        "referrer_spam": "Referrer spam",
+    }
+    ANOMALY_COOLDOWN = timedelta(hours=24)
+
+    def check_anomalies(self, website_id: int) -> List[dict]:
+        """The anomalies to report this hour: switched on, detected, and not
+        reported in the last day for their own kind."""
+        from app.services.anomaly_detection_service import AnomalyDetectionService
+
+        settings = self.db.query(AlertSettings).filter(
+            AlertSettings.website_id == website_id
+        ).first()
+        if not settings or not settings.email_enabled or not settings.anomaly_enabled:
+            return []
+        last = settings.anomaly_alerted_at or {}
+        now = datetime.now(timezone.utc)
+        detector = AnomalyDetectionService(self.db)
+        found = []
+        for detect in (detector.detect_geographic_anomaly, detector.detect_bot_attack,
+                       detector.detect_referrer_spam):
+            anomaly = detect(website_id)
+            if not anomaly:
+                continue
+            when = last.get(anomaly["type"])
+            if when and datetime.fromisoformat(when) > now - self.ANOMALY_COOLDOWN:
+                continue
+            found.append(anomaly)
+        return found
+
+    def send_anomaly_alert(self, website_id: int, anomaly: dict, user_email: str, website_name: str) -> bool:
+        """Tell the owner about one anomaly, by mail and to the webhook."""
+        try:
+            kind = anomaly["type"]
+            title = self.ANOMALY_KINDS.get(kind, "Unusual traffic")
+            sentence = f"{website_name}: {anomaly['message']}."
+            subject = f"{title} - {website_name}"
+            dashboard_url = f"{settings.BASE_URL}/dashboard/website/{website_id}"
+            text_body = f"""
+{sentence}
+
+Seen in the last hour. Each kind of anomaly is reported at most once a day.
+The dashboard shows where the traffic came from; a blocking rule leaves it
+out from now on, and from what is already stored if you tick the box.
+
+{dashboard_url}
+
+Argusmetrics
+            """
+            html_body = email_layout.render(
+                eyebrow="Anomaly",
+                heading_html=escape(title) + ".",
+                preheader=anomaly["message"],
+                body=[
+                    email_layout.text(escape(sentence)),
+                    email_layout.text(
+                        "Seen in the last hour. Each kind of anomaly is reported at most once a day. "
+                        "A blocking rule under Settings leaves the traffic out from now on, and from "
+                        "what is already stored if you tick the box."),
+                    email_layout.button("See the dashboard", dashboard_url),
+                ],
+                reason="You are getting this because anomaly alerts are switched on for this website.",
+            )
+            figures = {k: v for k, v in anomaly.items() if k not in ("type", "message", "timestamp", "severity")}
+            delivered = self._deliver(
+                website_id, user_email, subject, text_body, html_body,
+                self.webhook_payload(f"anomaly_{kind}", website_id, website_name, sentence, **figures),
+            )
+            if delivered:
+                row = self.db.query(AlertSettings).filter(AlertSettings.website_id == website_id).first()
+                stamps = dict(row.anomaly_alerted_at or {})
+                stamps[kind] = datetime.now(timezone.utc).isoformat()
+                row.anomaly_alerted_at = stamps
+                self.db.commit()
+            return delivered
+        except Exception as e:
+            self.db.rollback()
+            logger.error(f"Error sending anomaly alert: {e}", exc_info=True)
+            return False
+
     def _remember_goal(self, goal: Goal, column: str, value) -> None:
         """Start a goal's own cooldown; logged and swallowed like _remember_alert."""
         try:
@@ -718,6 +803,7 @@ Argusmetrics
         webhook_url: Optional[str] = None,
         change_webhook: bool = False,
         goal_quiet_enabled: Optional[bool] = None,
+        anomaly_enabled: Optional[bool] = None,
     ) -> Optional[AlertSettings]:
         """
         Update alert settings for a website.
@@ -753,6 +839,8 @@ Argusmetrics
                 settings.drop_enabled = drop_enabled
             if goal_quiet_enabled is not None:
                 settings.goal_quiet_enabled = goal_quiet_enabled
+            if anomaly_enabled is not None:
+                settings.anomaly_enabled = anomaly_enabled
             if change_webhook:
                 settings.webhook_url = webhook_url or None
             self.db.commit()

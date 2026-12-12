@@ -31,6 +31,12 @@ SURGE_MIN_VISITORS = 50
 SURGE_IDLE_SHARE = 0.85
 
 
+#: A country under this share of a week's pageviews is a rare one (#217).
+RARE_SHARE = 5.0
+#: Pageviews the week before must hold for a country to be called rare.
+MIN_WEEK = 100
+
+
 class AnomalyDetectionService:
     """Service for detecting anomalies in analytics data."""
 
@@ -155,52 +161,57 @@ class AnomalyDetectionService:
         self,
         website_id: int
     ) -> Optional[Dict]:
+        """A country that is rarely here carrying most of this hour (#217).
+
+        It used to flag any country with half the hour's traffic, so a
+        Swedish site was "unusual traffic from SE" every hour of the day. Now
+        the country also has to be rare: under RARE_SHARE of the pageviews in
+        the seven days before this hour. At least ten pageviews this hour, so
+        a quiet night with three visits is not an event.
         """
-        Detect unusual geographic traffic patterns.
-
-        Args:
-            website_id: Website ID
-
-        Returns:
-            dict: Anomaly details if detected, None otherwise
-        """
-        # Get baseline countries (last 7 days)
-        baseline = self._get_baseline_metrics(website_id, hours=24 * 7)
-
-        # Get current hour countries
         now = datetime.now(timezone.utc)
         hour_start = now.replace(minute=0, second=0, microsecond=0)
+        week_start = hour_start - timedelta(days=7)
 
-        current_countries = self.db.query(
-            Pageview.country,
-            func.count(Pageview.id).label('count')
-        ).filter(
-            Pageview.website_id == website_id,
-            counted(website_id),
-            Pageview.timestamp >= hour_start,
-            Pageview.country.isnot(None)
-        ).group_by(Pageview.country).all()
+        def by_country(start, end):
+            return dict(self.db.query(Pageview.country, func.count(Pageview.id)).filter(
+                Pageview.website_id == website_id,
+                counted(website_id),
+                Pageview.timestamp >= start,
+                Pageview.timestamp < end,
+                Pageview.country.isnot(None),
+            ).group_by(Pageview.country).all())
 
-        # Total traffic this hour is invariant across the loop; compute once.
-        total_this_hour = sum(c.count for c in current_countries)
-
-        # Check for new countries with significant traffic
-        for country in current_countries:
-            # If country has >50% of traffic this hour, flag it
-            country_percentage = (country.count / total_this_hour * 100) if total_this_hour > 0 else 0
-
-            if country_percentage >= 50 and country.count >= 10:
-                return {
-                    'type': 'geographic_anomaly',
-                    'severity': 'medium',
-                    'country': country.country,
-                    'percentage': round(country_percentage, 1),
-                    'pageviews': country.count,
-                    'message': f"Unusual traffic from {country.country}: {int(country_percentage)}% of traffic",
-                    'timestamp': now.isoformat()
-                }
-
-        return None
+        current = by_country(hour_start, now + timedelta(seconds=1))
+        total_this_hour = sum(current.values())
+        if not total_this_hour:
+            return None
+        country, count = max(current.items(), key=lambda item: item[1])
+        share = count / total_this_hour * 100
+        if count < 10 or share < 50:
+            return None
+        before = by_country(week_start, hour_start)
+        total_before = sum(before.values())
+        # Without a week to compare with, every country is new: a site's
+        # first busy hour is not an anomaly.
+        if total_before < MIN_WEEK:
+            return None
+        usual = before.get(country, 0) / total_before * 100
+        if usual >= RARE_SHARE:
+            return None
+        return {
+            'type': 'geographic_anomaly',
+            'severity': 'medium',
+            'country': country,
+            'percentage': round(share, 1),
+            'usual_percentage': round(usual, 1),
+            'pageviews': count,
+            'message': (
+                f"Unusual traffic from {country}: {int(share)}% of this hour, "
+                f"against {usual:.0f}% over the past week"
+            ),
+            'timestamp': now.isoformat()
+        }
 
     def detect_bot_attack(
         self,
