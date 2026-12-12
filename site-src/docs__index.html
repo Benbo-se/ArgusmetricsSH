@@ -1149,7 +1149,7 @@ export default function Document() {
                             <li>The section shows the address you are at, with a button to use it, so leaving out your own visits takes one click.</li>
                         </ul>
                         <p class="text-gray-700 mb-4">
-                            A rule acts on what arrives after it is made. What was counted before it stays in the reports, and deleting a rule does not bring back what it turned away, since that was never stored. This is the difference from <a href="#hosting-traffic" class="text-blue-600 hover:underline">hosting traffic</a>, which is stored with a label and can be counted again.
+                            A rule acts on what arrives after it is made. Tick <em>Also leave out what is already stored</em> and a rule on a country, a page, a referrer or a hostname also labels the matching pageviews from before, which every number then leaves out. Nothing is deleted: deleting the rule takes the label off and they count again, and the rule's line says how many it labelled. An address rule cannot do this, since no visitor's address is stored to compare it with. What a rule turned away while it stood is never brought back, since that was never stored.
                         </p>
                         <p class="text-gray-700 mb-4">
                             The address in a rule is one you typed. Visitors' addresses are still never stored: a request's address is compared with your rules in memory and dropped.

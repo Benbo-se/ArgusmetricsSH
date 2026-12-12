@@ -1980,11 +1980,16 @@ document.addEventListener('alpine:init', () => {
         loaded: false,
         kind: 'ip',
         value: '',
+        //: Also leave out the matching rows already stored (#221).
+        history: false,
         saving: false,
         errorMessage: '',
 
         get chosenKind() { return modelFor(this, 'kind') },
         get chosenValue() { return modelFor(this, 'value') },
+        get chosenHistory() { return modelFor(this, 'history') },
+        // An address is never stored, so there is nothing earlier to leave out.
+        get canApplyToHistory() { return this.kind !== 'ip' },
 
         get hasRules() { return this.rules.length > 0 },
         get hasNoRules() { return this.loaded && this.rules.length === 0 },
@@ -2037,7 +2042,11 @@ document.addEventListener('alpine:init', () => {
                         method: 'POST',
                         credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ kind: this.kind, value: this.value.trim() }),
+                        body: JSON.stringify({
+                            kind: this.kind,
+                            value: this.value.trim(),
+                            apply_to_history: this.canApplyToHistory && !!this.history,
+                        }),
                     },
                 )
                 const data = await response.json()
@@ -2051,6 +2060,7 @@ document.addEventListener('alpine:init', () => {
                     return
                 }
                 this.value = ''
+                this.history = false
                 await this.load()
             } catch (error) {
                 console.error('Error adding a blocking rule:', error)
@@ -2090,11 +2100,19 @@ document.addEventListener('alpine:init', () => {
         // Whether the rule has ever done anything, which is the only way to
         // know it was typed right.
         get rowActivity() {
+            const earlier = this.rule.history_labelled
+                ? ' · ' + this.rule.history_labelled.toLocaleString('en-US') + ' earlier pageviews left out'
+                : ''
             const since = 'Since ' + new Date(this.rule.created_at).toLocaleDateString()
-            if (!this.rule.hits) return since + ' · nothing turned away yet'
+            if (!this.rule.hits) return since + ' · nothing turned away yet' + earlier
             return since + ' · ' + this.rule.hits.toLocaleString('en-US')
                 + (this.rule.hits === 1 ? ' request' : ' requests') + ' turned away, last '
-                + new Date(this.rule.last_hit_at).toLocaleDateString()
+                + new Date(this.rule.last_hit_at).toLocaleDateString() + earlier
+        },
+        get deleteWarning() {
+            return this.rule.history_labelled
+                ? 'That traffic is counted again from now on, and the earlier pageviews it left out count again.'
+                : 'That traffic is counted again from now on.'
         },
         get isAsking() { return this.asking },
         get isNotAsking() { return !this.asking },

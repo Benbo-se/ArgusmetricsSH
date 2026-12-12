@@ -229,9 +229,73 @@ def as_dict(row: BlockRule) -> Dict:
             if row.kind == "country" else row.value
         ),
         "hits": int(row.hits or 0),
+        "history_labelled": int(row.history_labelled or 0),
         "last_hit_at": row.last_hit_at,
         "created_at": row.created_at,
     }
+
+
+#: The kinds a rule can apply to what is already stored. An address cannot:
+#: none is ever stored, so there is nothing to compare it with.
+HISTORY_KINDS = ("country", "path", "referrer", "hostname")
+
+
+def rule_label(rule_id: int) -> str:
+    """The traffic_class a rule writes on the rows it labels."""
+    return f"rule:{int(rule_id)}"
+
+
+def _stored_match(kind: str, value: str):
+    """The rule as a condition on stored pageviews: the same comparison
+    matching_rule makes on a request, in SQL."""
+    from sqlalchemy import func, or_
+
+    from app.models.pageview import Pageview
+    from app.services.funnel_stats import PAGE, like_pattern
+
+    if kind == "country":
+        return Pageview.country == value
+    if kind == "path":
+        return PAGE.like(like_pattern(value), escape="\\")
+    if kind == "hostname":
+        return Pageview.hostname == value
+    if kind == "referrer":
+        host = func.lower(func.substring(
+            Pageview.referrer, r"^[A-Za-z][A-Za-z0-9+.-]*://(?:www\.)?([^/:?#]+)"
+        ))
+        escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        return or_(host == value, host.like("%." + escaped, escape="\\"))
+    raise ValueError(f"A rule on {kind} cannot apply to what is stored")
+
+
+def label_history(db: Session, rule: BlockRule) -> int:
+    """Label the matching pageviews already stored, so they are left out.
+
+    Only rows nothing has labelled yet: a crawler's row keeps its hosting
+    label. The caller has checked who is asking and commits; this needs a
+    context that may update pageviews, which only a job has.
+    """
+    from app.models.pageview import Pageview
+
+    if rule.kind not in HISTORY_KINDS:
+        return 0
+    result = db.query(Pageview).filter(
+        Pageview.website_id == rule.website_id,
+        Pageview.traffic_class.is_(None),
+        _stored_match(rule.kind, rule.value),
+    ).update({Pageview.traffic_class: rule_label(rule.id)}, synchronize_session=False)
+    return int(result or 0)
+
+
+def unlabel_history(db: Session, rule: BlockRule) -> int:
+    """Take a rule's label off again: its rows count as they did before."""
+    from app.models.pageview import Pageview
+
+    result = db.query(Pageview).filter(
+        Pageview.website_id == rule.website_id,
+        Pageview.traffic_class == rule_label(rule.id),
+    ).update({Pageview.traffic_class: None}, synchronize_session=False)
+    return int(result or 0)
 
 
 def has_room(db: Session, website_id: int) -> bool:
