@@ -2,6 +2,8 @@
 
 google.se and google.com were two rows, and so were two pages of one site.
 """
+import json
+
 import pytest
 from sqlalchemy import literal, select, text
 
@@ -81,9 +83,8 @@ def test_the_dashboard_lists_sources_and_then_addresses(owner_client, website, s
     assert page.split(island, 1)[1].startswith('[{"source": ')
 
     drilled = owner_client.get(f"/dashboard/website/{website['id']}?range=7d&source=google").text
-    rows = drilled.split(island, 1)[1].split("</script>", 1)[0]
-    assert rows.startswith('[{"referrer": ')
-    assert "https://www.google.se/" in rows and "reddit" not in rows
+    rows = json.loads(drilled.split(island, 1)[1].split("</script>", 1)[0])
+    assert sorted(r["referrer"] for r in rows) == ["https://www.google.com/", "https://www.google.se/"]
 
 
 def test_the_report_mail_lists_sources(db, website, sourced):
