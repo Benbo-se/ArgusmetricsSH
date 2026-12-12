@@ -31,7 +31,7 @@ passlib[bcrypt]==1.9.6
 # the enrolment QR code in this process, pure Python with no dependencies, so
 # the secret is never put in a URL to somebody's chart API. The TOTP algorithm
 # itself is standard library (app/utils/totp.py).
-cryptography==50.0.2
+cryptography==51.0.1
 segno==1.6.6
 
 # Email
