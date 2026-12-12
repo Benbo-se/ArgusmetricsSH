@@ -127,7 +127,7 @@ def _proof_problem(request: Request, db: Session, user: User, password: str, cod
 
 
 @router.get("/login/2fa", response_class=HTMLResponse)
-async def login_second_factor_page(request: Request, db: Session = Depends(get_db)):
+def login_second_factor_page(request: Request, db: Session = Depends(get_db)):
     """Where a correct password lands for an account that needs a code."""
     pending = two_factor.resolve_pending_login(
         db, request.cookies.get(two_factor.PENDING_LOGIN_COOKIE)
@@ -140,7 +140,7 @@ async def login_second_factor_page(request: Request, db: Session = Depends(get_d
 
 
 @router.get("/dashboard/account", response_class=HTMLResponse)
-async def account_page(
+def account_page(
     request: Request,
     recovery: Optional[str] = None,
     current_user: User = Depends(get_current_user),
@@ -153,7 +153,7 @@ async def account_page(
 
 
 @router.post("/dashboard/account/2fa/start", response_class=HTMLResponse)
-async def two_factor_start(
+def two_factor_start(
     request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -167,7 +167,7 @@ async def two_factor_start(
 
 
 @router.post("/dashboard/account/2fa/enable", response_class=HTMLResponse)
-async def two_factor_enable(
+def two_factor_enable(
     request: Request,
     password: str = Form(...),
     code: str = Form(...),
@@ -212,7 +212,7 @@ async def two_factor_enable(
 
 
 @router.post("/dashboard/account/2fa/recovery-codes", response_class=HTMLResponse)
-async def two_factor_new_recovery_codes(
+def two_factor_new_recovery_codes(
     request: Request,
     password: str = Form(...),
     code: str = Form(...),
@@ -232,7 +232,7 @@ async def two_factor_new_recovery_codes(
 
 
 @router.post("/dashboard/account/2fa/disable", response_class=HTMLResponse)
-async def two_factor_disable(
+def two_factor_disable(
     request: Request,
     password: str = Form(...),
     code: str = Form(...),

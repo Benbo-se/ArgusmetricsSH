@@ -81,7 +81,7 @@ def get_website_service(db: Session = Depends(get_db)) -> WebsiteService:
         }
     }
 )
-async def create_website(
+def create_website(
     request: WebsiteCreate,
     current_user: User = Depends(get_current_user),
     website_service: WebsiteService = Depends(get_website_service)
@@ -170,7 +170,7 @@ async def create_website(
         }
     }
 )
-async def list_websites(
+def list_websites(
     current_user: User = Depends(get_current_user),
     website_service: WebsiteService = Depends(get_website_service)
 ) -> WebsiteListResponse:
@@ -253,7 +253,7 @@ async def list_websites(
         }
     }
 )
-async def get_website(
+def get_website(
     website_id: int,
     current_user: User = Depends(get_current_user),
     website_service: WebsiteService = Depends(get_website_service)
@@ -346,7 +346,7 @@ async def get_website(
         }
     }
 )
-async def update_website(
+def update_website(
     website_id: int,
     request: WebsiteUpdate,
     current_user: User = Depends(get_current_user),
@@ -470,7 +470,7 @@ async def update_website(
         }
     }
 )
-async def delete_website(
+def delete_website(
     website_id: int,
     current_user: User = Depends(get_current_user),
     website_service: WebsiteService = Depends(get_website_service),
@@ -568,7 +568,7 @@ async def delete_website(
         }
     }
 )
-async def get_verification_instructions(
+def get_verification_instructions(
     website_id: int,
     current_user: User = Depends(get_current_user),
     website_service: WebsiteService = Depends(get_website_service)
@@ -661,7 +661,7 @@ async def get_verification_instructions(
         }
     }
 )
-async def verify_domain(
+def verify_domain(
     website_id: int,
     current_user: User = Depends(get_current_user),
     website_service: WebsiteService = Depends(get_website_service),
@@ -801,7 +801,7 @@ async def verify_domain(
         }
     }
 )
-async def update_email_reports(
+def update_email_reports(
     website_id: int,
     config: EmailReportsConfig,
     current_user: User = Depends(get_current_user),
@@ -926,7 +926,7 @@ async def update_email_reports(
         }
     }
 )
-async def update_public_access(
+def update_public_access(
     website_id: int,
     request: PublicAccessConfig,
     current_user: User = Depends(get_current_user),
@@ -1048,7 +1048,7 @@ def get_team_service(db: Session = Depends(get_db)) -> TeamService:
         }
     }
 )
-async def list_team_members(
+def list_team_members(
     website_id: int,
     current_user: User = Depends(get_current_user),
     team_service: TeamService = Depends(get_team_service)
@@ -1119,7 +1119,7 @@ async def list_team_members(
         }
     }
 )
-async def invite_team_member(
+def invite_team_member(
     website_id: int,
     request: InviteMemberRequest,
     current_user: User = Depends(get_current_user),
@@ -1204,7 +1204,7 @@ async def invite_team_member(
         }
     }
 )
-async def remove_team_member(
+def remove_team_member(
     website_id: int,
     member_email: str,
     current_user: User = Depends(get_current_user),
@@ -1282,7 +1282,7 @@ async def remove_team_member(
         }
     }
 )
-async def change_member_role(
+def change_member_role(
     website_id: int,
     member_email: str,
     request: ChangeRoleRequest,
@@ -1362,7 +1362,7 @@ async def change_member_role(
         }
     }
 )
-async def get_invite_details(
+def get_invite_details(
     token: str,
     team_service: TeamService = Depends(get_team_service)
 ) -> InviteDetails:
@@ -1421,7 +1421,7 @@ async def get_invite_details(
         }
     }
 )
-async def accept_invitation(
+def accept_invitation(
     token: str,
     current_user: User = Depends(get_current_user),
     team_service: TeamService = Depends(get_team_service)

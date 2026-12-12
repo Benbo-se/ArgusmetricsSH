@@ -39,7 +39,7 @@ router = APIRouter(prefix="/revenue", tags=["revenue"])
     # inserts were refused by policy.
     dependencies=[Depends(check_track_rate_limit), Depends(use_tracking_context)],
 )
-async def track_revenue(
+def track_revenue(
     request: Request,
     revenue_data: RevenueTrackRequest,
     db: Session = Depends(get_db)
@@ -85,7 +85,7 @@ async def track_revenue(
 
 
 @router.get("/{website_id}")
-async def get_revenue_stats(
+def get_revenue_stats(
     request: Request,
     website_id: int,
     range: Optional[str] = "30d",
@@ -162,7 +162,7 @@ async def get_revenue_stats(
 
 
 @router.get("/{website_id}/products")
-async def get_top_products(
+def get_top_products(
     request: Request,
     website_id: int,
     range: Optional[str] = "30d",
@@ -220,7 +220,7 @@ async def get_top_products(
 
 
 @router.get("/{website_id}/chart")
-async def get_revenue_chart(
+def get_revenue_chart(
     request: Request,
     website_id: int,
     range: Optional[str] = "30d",

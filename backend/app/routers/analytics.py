@@ -9,6 +9,7 @@ Provides endpoints for:
 import logging
 from typing import List, Optional
 from datetime import datetime, timedelta, timezone
+from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, Depends, HTTPException, status, Request, Header, Cookie, Query
 
 from app.services.usage_service import LIMIT_MESSAGE
@@ -574,7 +575,7 @@ async def track_pageview(
 
     logger.info(f"Tracking pageview: code={track_request.tracking_code}, path={track_request.path}")
 
-    success, message = analytics_service.record_pageview(
+    success, message = await run_in_threadpool(analytics_service.record_pageview,
         tracking_code=track_request.tracking_code,
         path=track_request.path,
         referrer=track_request.referrer,
@@ -638,7 +639,7 @@ MAX_HOURLY_DAYS = 31
 
 
 @router.get("/stats/{website_id}", response_model=DashboardStatsResponse)
-async def get_dashboard_stats(
+def get_dashboard_stats(
     request: Request,
     website_id: int,
     start_date: Optional[str] = None,
@@ -699,7 +700,7 @@ async def get_dashboard_stats(
 
 
 @router.get("/realtime/{website_id}", response_model=RealtimeStatsResponse)
-async def get_realtime_stats(
+def get_realtime_stats(
     website_id: int,
     authorization: Optional[str] = Header(None),
     x_api_token: Optional[str] = Header(None),
@@ -760,14 +761,14 @@ async def track_engaged(
         await tell("skipped", "Do Not Track")
         return {"success": True, "message": "Tracking skipped (DNT)"}
 
-    bot = bot_reason(user_agent) or hosting_reason(
-        analytics_service.db, body.tracking_code, client_ip
+    bot = bot_reason(user_agent) or await run_in_threadpool(
+        hosting_reason, analytics_service.db, body.tracking_code, client_ip
     )
     if bot:
         await tell("skipped", bot)
         return {"success": True, "message": "Tracking skipped (Bot)"}
 
-    success, message = analytics_service.mark_engaged(
+    success, message = await run_in_threadpool(analytics_service.mark_engaged,
         tracking_code=body.tracking_code,
         path=body.path,
         ip_address=client_ip,
@@ -817,14 +818,14 @@ async def track_scroll(
         await tell("skipped", "Do Not Track")
         return {"success": True, "message": "Tracking skipped (DNT)"}
 
-    bot = bot_reason(user_agent) or hosting_reason(
-        analytics_service.db, body.tracking_code, client_ip
+    bot = bot_reason(user_agent) or await run_in_threadpool(
+        hosting_reason, analytics_service.db, body.tracking_code, client_ip
     )
     if bot:
         await tell("skipped", bot)
         return {"success": True, "message": "Tracking skipped (Bot)"}
 
-    success, message = analytics_service.complete_scroll_depth(
+    success, message = await run_in_threadpool(analytics_service.complete_scroll_depth,
         tracking_code=body.tracking_code,
         path=body.path,
         depth=body.depth,
@@ -841,7 +842,7 @@ async def track_scroll(
 
 
 @router.post("/goals", response_model=GoalResponse, status_code=status.HTTP_201_CREATED)
-async def create_goal(
+def create_goal(
     goal_data: GoalCreate,
     website_id: int,
     current_user: User = Depends(get_current_user),
@@ -916,8 +917,8 @@ async def track_event(
         )
         return GoalConversionResponse(success=True, message="Tracking skipped (DNT)")
 
-    bot = bot_reason(user_agent) or hosting_reason(
-        analytics_service.db, event_request.tracking_code, client_ip
+    bot = bot_reason(user_agent) or await run_in_threadpool(
+        hosting_reason, analytics_service.db, event_request.tracking_code, client_ip
     )
     if bot:
         await _tell_debug_console(
@@ -927,7 +928,7 @@ async def track_event(
         )
         return GoalConversionResponse(success=True, message="Tracking skipped (Bot)")
 
-    blocked = blocked_reason(
+    blocked = await run_in_threadpool(blocked_reason,
         analytics_service.db, event_request.tracking_code, client_ip,
         visitor_dimensions.hostname_from_origin(request.headers.get("origin")),
     )
@@ -944,7 +945,7 @@ async def track_event(
 
     # Always stored: a goal is something the event may also convert, not a
     # condition for keeping it. An event nobody made a goal for is still data.
-    success, message = analytics_service.record_custom_event(
+    success, message = await run_in_threadpool(analytics_service.record_custom_event,
         tracking_code=event_request.tracking_code,
         event_name=event_request.event_name,
         properties=properties,
@@ -959,7 +960,7 @@ async def track_event(
 
     recorded.append("custom event")
 
-    goal_success, goal_message = analytics_service.record_goal_conversion(
+    goal_success, goal_message = await run_in_threadpool(analytics_service.record_goal_conversion,
         tracking_code=event_request.tracking_code,
         event_name=event_request.event_name,
         ip_address=client_ip,
@@ -1040,7 +1041,7 @@ async def track_ecommerce(
         await tell("skipped", hosting)
         return EcommerceEventResponse(success=True, message="Tracking skipped (Bot)")
 
-    blocked = blocked_reason(
+    blocked = await run_in_threadpool(blocked_reason,
         db, event_data.tracking_code, client_ip,
         visitor_dimensions.hostname_from_origin(request.headers.get("origin")),
     )
@@ -1049,7 +1050,7 @@ async def track_ecommerce(
         return EcommerceEventResponse(success=True, message=BLOCKED_MESSAGE)
 
     ecommerce_service = EcommerceService(db)
-    success, message, event_id = ecommerce_service.record_ecommerce_event(
+    success, message, event_id = await run_in_threadpool(ecommerce_service.record_ecommerce_event,
         tracking_code=event_data.tracking_code,
         event_type=event_data.event_type,
         event_name=event_data.event_name or event_data.event_type,
@@ -1084,7 +1085,7 @@ async def track_ecommerce(
 
 
 @router.get("/goals/{website_id}", response_model=GoalStatsResponse)
-async def get_goal_stats(
+def get_goal_stats(
     request: Request,
     website_id: int,
     start_date: Optional[str] = None,
@@ -1126,7 +1127,7 @@ async def get_goal_stats(
 
 
 @router.put("/goals/{goal_id}", response_model=GoalResponse)
-async def update_goal(
+def update_goal(
     goal_id: int,
     goal_data: GoalCreate,
     website_id: int,
@@ -1225,7 +1226,7 @@ async def update_goal(
 
 
 @router.delete("/goals/{goal_id}")
-async def delete_goal(
+def delete_goal(
     goal_id: int,
     website_id: int,
     current_user: User = Depends(get_current_user),
@@ -1270,7 +1271,7 @@ def _export_window(website_id, start_date, end_date, current_user, website_servi
 
 
 @router.get("/export/{website_id}/csv")
-async def export_csv(
+def export_csv(
     website_id: int,
     authorization: Optional[str] = Header(None),
     x_api_token: Optional[str] = Header(None),
@@ -1305,7 +1306,7 @@ async def export_csv(
 
 
 @router.get("/export/{website_id}/json")
-async def export_json(
+def export_json(
     website_id: int,
     authorization: Optional[str] = Header(None),
     x_api_token: Optional[str] = Header(None),
@@ -1349,7 +1350,7 @@ def get_token_service(db: Session = Depends(get_db)) -> TokenService:
 
 
 @router.post("/tokens", response_model=ApiTokenResponse, status_code=status.HTTP_201_CREATED)
-async def create_api_token(
+def create_api_token(
     token_data: ApiTokenCreate,
     website_id: int,
     current_user: User = Depends(get_current_user),
@@ -1382,7 +1383,7 @@ async def create_api_token(
 
 
 @router.get("/tokens/{website_id}", response_model=list[ApiTokenListItem])
-async def list_api_tokens(
+def list_api_tokens(
     website_id: int,
     current_user: User = Depends(get_current_user),
     token_service: TokenService = Depends(get_token_service),
@@ -1400,7 +1401,7 @@ async def list_api_tokens(
 
 
 @router.delete("/tokens/{token_id}")
-async def delete_api_token(
+def delete_api_token(
     token_id: int,
     website_id: int,
     current_user: User = Depends(get_current_user),
@@ -1434,7 +1435,7 @@ def get_alert_service(db: Session = Depends(get_db)) -> AlertService:
 
 
 @router.get("/alerts/{website_id}", response_model=AlertSettingsResponse)
-async def get_alert_settings(
+def get_alert_settings(
     website_id: int,
     current_user: User = Depends(get_current_user),
     alert_service: AlertService = Depends(get_alert_service),
@@ -1452,7 +1453,7 @@ async def get_alert_settings(
 
 
 @router.put("/alerts/{website_id}", response_model=AlertSettingsResponse)
-async def update_alert_settings(
+def update_alert_settings(
     website_id: int,
     settings_data: AlertSettingsUpdate,
     current_user: User = Depends(get_current_user),
@@ -1491,7 +1492,7 @@ WEBHOOK_TESTS_PER_MINUTE = 5
 
 
 @router.post("/alerts/{website_id}/test-webhook")
-async def test_alert_webhook(
+def test_alert_webhook(
     website_id: int,
     body: WebhookTestRequest,
     current_user: User = Depends(get_current_user),
@@ -1531,7 +1532,7 @@ async def test_alert_webhook(
 # ============================================
 
 @router.get("/custom-events/{website_id}", response_model=CustomEventsSummary)
-async def get_custom_events_summary(
+def get_custom_events_summary(
     request: Request,
     website_id: int,
     start_date: Optional[str] = None,
@@ -1567,7 +1568,7 @@ async def get_custom_events_summary(
 
 
 @router.get("/custom-events/{website_id}/{event_name}", response_model=CustomEventDetail)
-async def get_event_details(
+def get_event_details(
     request: Request,
     website_id: int,
     event_name: str,
@@ -1608,7 +1609,7 @@ async def get_event_details(
 # ============================================
 
 @router.get("/properties/{website_id}")
-async def get_available_properties(
+def get_available_properties(
     website_id: int,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,

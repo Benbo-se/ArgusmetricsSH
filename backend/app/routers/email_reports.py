@@ -71,7 +71,7 @@ class SendTestReportRequest(BaseModel):
 # ============================================================================
 
 @router.post("/configure")
-async def configure_email_reports(
+def configure_email_reports(
     request: EmailReportsConfigRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -164,7 +164,7 @@ async def configure_email_reports(
 
 
 @router.get("/config/{website_id}")
-async def get_email_reports_config(
+def get_email_reports_config(
     website_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -212,7 +212,7 @@ async def get_email_reports_config(
 
 
 @router.post("/send-test")
-async def send_test_report(
+def send_test_report(
     request: SendTestReportRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -280,7 +280,7 @@ async def send_test_report(
 
 
 @router.post("/disable/{website_id}")
-async def disable_email_reports(
+def disable_email_reports(
     website_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)

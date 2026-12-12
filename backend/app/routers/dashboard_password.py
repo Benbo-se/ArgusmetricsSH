@@ -72,7 +72,7 @@ class VerifyPasswordRequest(BaseModel):
 # ============================================================================
 
 @router.post("/set")
-async def set_dashboard_password(
+def set_dashboard_password(
     request: SetPasswordRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -140,7 +140,7 @@ async def set_dashboard_password(
 
 
 @router.post("/remove")
-async def remove_dashboard_password(
+def remove_dashboard_password(
     request: RemovePasswordRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -199,7 +199,7 @@ async def remove_dashboard_password(
 
 
 @router.post("/verify/{share_token}")
-async def verify_dashboard_password(
+def verify_dashboard_password(
     share_token: str,
     request: VerifyPasswordRequest,
     http_request: Request = None,
@@ -285,7 +285,7 @@ async def verify_dashboard_password(
 
 
 @router.get("/status/{website_id}")
-async def get_password_status(
+def get_password_status(
     website_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -333,7 +333,7 @@ async def get_password_status(
 
 
 @router.get("/check/{share_token}")
-async def check_password_required(
+def check_password_required(
     share_token: str,
     db: Session = Depends(get_db)
 ):

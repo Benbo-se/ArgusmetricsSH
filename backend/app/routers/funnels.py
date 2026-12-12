@@ -33,7 +33,7 @@ router = APIRouter(prefix="/funnels", tags=["funnels"])
 
 
 @router.post("", response_model=FunnelResponse)
-async def create_funnel(
+def create_funnel(
     funnel_data: CreateFunnelRequest,
     website_id: int,
     current_user: User = Depends(get_current_user),
@@ -95,7 +95,7 @@ async def create_funnel(
 
 
 @router.get("", response_model=List[FunnelResponse])
-async def list_funnels(
+def list_funnels(
     website_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -134,7 +134,7 @@ async def list_funnels(
 
 
 @router.get("/{funnel_id}/stats", response_model=FunnelStatsResponse)
-async def get_funnel_stats(
+def get_funnel_stats(
     request: Request,
     funnel_id: int,
     days: int = 30,
@@ -189,7 +189,7 @@ async def get_funnel_stats(
 
 
 @router.delete("/{funnel_id}")
-async def delete_funnel(
+def delete_funnel(
     funnel_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)

@@ -35,6 +35,7 @@ there is no authorization server here to point it at.
 
 Off unless MCP_ENABLED is set. See the comment on the setting for why.
 """
+from starlette.concurrency import run_in_threadpool
 import logging
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -243,8 +244,11 @@ def _current_caller() -> McpCaller:
         raise ToolError("Not authenticated")
 
 
-async def _from_rest(call):
-    """Await a REST handler and hand its refusal to the model as a tool error.
+async def _from_rest(handler, **arguments):
+    """Run a REST handler and hand its refusal to the model as a tool error.
+
+    The handlers are plain functions over the synchronous session (#187), so
+    they run in the thread pool here as they do behind their own routes.
 
     The handlers refuse with HTTPException. To an assistant that is a turn in
     the conversation, "Website not found or access denied" or "Invalid date
@@ -252,7 +256,7 @@ async def _from_rest(call):
     not as a protocol failure.
     """
     try:
-        return await call
+        return await run_in_threadpool(handler, **arguments)
     except HTTPException as exc:
         raise ToolError(str(exc.detail))
 
@@ -280,18 +284,17 @@ async def _stats(
     """GET /api/v1/analytics/stats/{website_id}, as that handler answers it."""
     caller = _current_caller()
     return await _from_rest(
-        analytics.get_dashboard_stats(
-            request=_unfiltered(),
-            website_id=caller.website_id if website_id is None else website_id,
-            start_date=start_date,
-            end_date=end_date,
-            interval=interval,
-            authorization=None,
-            x_api_token=None,
-            current_user=caller.user,
-            analytics_service=AnalyticsService(caller.db),
-            website_service=WebsiteService(caller.db),
-        )
+        analytics.get_dashboard_stats,
+        request=_unfiltered(),
+        website_id=caller.website_id if website_id is None else website_id,
+        start_date=start_date,
+        end_date=end_date,
+        interval=interval,
+        authorization=None,
+        x_api_token=None,
+        current_user=caller.user,
+        analytics_service=AnalyticsService(caller.db),
+        website_service=WebsiteService(caller.db),
     )
 
 
@@ -397,15 +400,14 @@ async def get_goals(
     30 days."""
     caller = _current_caller()
     return await _from_rest(
-        analytics.get_goal_stats(
-            request=_unfiltered(),
-            website_id=caller.website_id if website_id is None else website_id,
-            start_date=start_date,
-            end_date=end_date,
-            current_user=caller.user,
-            analytics_service=AnalyticsService(caller.db),
-            website_service=WebsiteService(caller.db),
-        )
+        analytics.get_goal_stats,
+        request=_unfiltered(),
+        website_id=caller.website_id if website_id is None else website_id,
+        start_date=start_date,
+        end_date=end_date,
+        current_user=caller.user,
+        analytics_service=AnalyticsService(caller.db),
+        website_service=WebsiteService(caller.db),
     )
 
 
@@ -414,14 +416,13 @@ async def get_realtime(website_id: Optional[int] = None) -> RealtimeStatsRespons
     the last hour, and the most recent pageviews with path and country."""
     caller = _current_caller()
     return await _from_rest(
-        analytics.get_realtime_stats(
-            website_id=caller.website_id if website_id is None else website_id,
-            authorization=None,
-            x_api_token=None,
-            current_user=caller.user,
-            analytics_service=AnalyticsService(caller.db),
-            website_service=WebsiteService(caller.db),
-        )
+        analytics.get_realtime_stats,
+        website_id=caller.website_id if website_id is None else website_id,
+        authorization=None,
+        x_api_token=None,
+        current_user=caller.user,
+        analytics_service=AnalyticsService(caller.db),
+        website_service=WebsiteService(caller.db),
     )
 
 

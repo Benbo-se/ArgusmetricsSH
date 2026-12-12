@@ -22,7 +22,7 @@ router = APIRouter(prefix="/anomalies", tags=["anomalies"])
 
 
 @router.get("/{website_id}")
-async def detect_anomalies(
+def detect_anomalies(
     website_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)

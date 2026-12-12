@@ -150,7 +150,7 @@ def get_current_user(
         }
     }
 )
-async def signup(
+def signup(
     request: SignupRequest,
     x_e2e_secret: Optional[str] = Header(None, alias="X-E2E-Secret"),
     auth_service: AuthService = Depends(get_auth_service)
@@ -264,7 +264,7 @@ async def signup(
         }
     }
 )
-async def verify_email(
+def verify_email(
     token: str,
     auth_service: AuthService = Depends(get_auth_service)
 ) -> VerifyResponse:
@@ -337,7 +337,7 @@ async def verify_email(
         }
     }
 )
-async def logout(
+def logout(
     current_user: User = Depends(get_current_user),
     authorization: Optional[str] = Header(None),
     session_token: Optional[str] = Cookie(None),
@@ -413,7 +413,7 @@ async def logout(
         }
     }
 )
-async def get_current_user_info(
+def get_current_user_info(
     current_user: User = Depends(get_current_user)
 ) -> dict:
     """
@@ -464,7 +464,7 @@ async def get_current_user_info(
         }
     }
 )
-async def get_user_sessions(
+def get_user_sessions(
     current_user: User = Depends(get_current_user),
     auth_service: AuthService = Depends(get_auth_service)
 ) -> dict:
@@ -604,7 +604,7 @@ def _dual_rate_limit(request: Request, email: str, scope: str,
 
 
 @router.post("/login")
-async def login(
+def login(
     body: LoginRequest,
     request: Request,
     auth_service: AuthService = Depends(get_auth_service),
@@ -670,7 +670,7 @@ def _signed_in_response(request: Request, session, payload: dict):
 
 
 @router.post("/login/2fa")
-async def login_second_factor(
+def login_second_factor(
     body: SecondFactorRequest,
     request: Request,
     db: Session = Depends(get_db),
@@ -738,7 +738,7 @@ async def login_second_factor(
 
 
 @router.post("/accept-invite", status_code=status.HTTP_201_CREATED)
-async def accept_invite_and_create_account(
+def accept_invite_and_create_account(
     body: AcceptInviteRequest,
     request: Request,
     auth_service: AuthService = Depends(get_auth_service),
@@ -778,7 +778,7 @@ async def accept_invite_and_create_account(
 
 
 @router.post("/join")
-async def join_with_account_invitation(
+def join_with_account_invitation(
     body: AcceptInviteRequest,
     request: Request,
     db: Session = Depends(get_db),
@@ -809,7 +809,7 @@ async def join_with_account_invitation(
 
 
 @router.post("/verify-code")
-async def verify_code(
+def verify_code(
     body: VerifyCodeRequest,
     request: Request,
     auth_service: AuthService = Depends(get_auth_service),
@@ -836,7 +836,7 @@ async def verify_code(
 
 
 @router.post("/resend-verification")
-async def resend_verification(
+def resend_verification(
     body: ResendVerificationRequest,
     request: Request,
     auth_service: AuthService = Depends(get_auth_service),
@@ -854,7 +854,7 @@ async def resend_verification(
 
 
 @router.post("/request-reset")
-async def request_reset(
+def request_reset(
     body: RequestResetRequest,
     request: Request,
     auth_service: AuthService = Depends(get_auth_service),
@@ -876,7 +876,7 @@ async def request_reset(
 
 
 @router.post("/set-password")
-async def set_password(
+def set_password(
     body: SetPasswordRequest,
     request: Request,
     auth_service: AuthService = Depends(get_auth_service),
@@ -910,7 +910,7 @@ async def set_password(
 
 
 @router.get("/password-rules")
-async def password_rules_info():
+def password_rules_info():
     """The password rule ids + minimum length, so UIs can render the live
     checklist from the same source the server enforces."""
     from app.utils.password_rules import RULES, MIN_LENGTH
