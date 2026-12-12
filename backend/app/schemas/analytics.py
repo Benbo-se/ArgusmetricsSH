@@ -1134,6 +1134,23 @@ class EngagedRequest(BaseModel):
     path: str = Field(..., description="The path the report belongs to")
 
 
+class WebVitalsRequest(BaseModel):
+    """One page load's Core Web Vitals, from vitals.min.js (#228).
+
+    No visitor identifier is sent and none is made: the row is the page,
+    a device type and these numbers. A value out of range is dropped, not
+    refused, so one odd reading does not cost the others.
+    """
+
+    tracking_code: str = Field(..., min_length=1, max_length=64)
+    path: str = Field("/", max_length=2048)
+    screen_width: Optional[int] = Field(None, ge=0, le=20000)
+    lcp: Optional[float] = Field(None, description="Largest Contentful Paint, ms")
+    inp: Optional[float] = Field(None, description="Interaction to Next Paint, ms")
+    cls: Optional[float] = Field(None, description="Cumulative Layout Shift")
+    ttfb: Optional[float] = Field(None, description="Time to First Byte, ms")
+
+
 class ScrollDepthRequest(BaseModel):
     """Completing a pageview with how far down the visitor read.
 

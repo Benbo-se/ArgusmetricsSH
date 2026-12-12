@@ -34,7 +34,7 @@ const BROWSER_GLOBALS = new Set([
   'console', 'fetch', 'setTimeout', 'clearTimeout', 'setInterval',
   'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame',
   'URL', 'URLSearchParams', 'Blob', 'FormData', 'Headers', 'Request',
-  'Response', 'MutationObserver', 'IntersectionObserver', 'AbortController',
+  'Response', 'MutationObserver', 'IntersectionObserver', 'PerformanceObserver', 'AbortController',
   'Object', 'Array', 'String', 'Number', 'Boolean', 'Math', 'JSON', 'Date',
   'RegExp', 'Error', 'TypeError', 'Promise', 'Map', 'Set', 'WeakMap',
   'WeakSet', 'Symbol', 'BigInt', 'Infinity', 'NaN', 'undefined',

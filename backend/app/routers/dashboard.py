@@ -850,6 +850,16 @@ def website_dashboard(
             filters=filters
         )
 
+        # Page speed, from sites that added the vitals script (#228). Nothing
+        # about a visitor is stored with it, so the only filter it can take
+        # is the device.
+        from app.services import web_vitals
+        vitals = web_vitals.summary(
+            analytics_service.db, website_id, start, end,
+            device=next((f.value for f in filters.filters
+                         if f.dimension == "device" and f.operator == "is"), None),
+        )
+
         # Get custom events summary
         custom_events = analytics_service.get_custom_events_summary(
             website_id=website_id,
@@ -912,6 +922,7 @@ def website_dashboard(
         "live_visitors": live_visitors,
         "errors_404": errors_404,
         "custom_events": custom_events,
+        "vitals": vitals,
         "annotations": annotations,
         "can_annotate": can_annotate,
         "annotation_max_length": MAX_NOTE_LENGTH,

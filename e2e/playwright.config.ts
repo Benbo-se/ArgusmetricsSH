@@ -86,6 +86,11 @@ export default defineConfig({
       dependencies: ['auth'],
     },
     {
+      // Page speed (#228): the optional vitals script, from a page to the card.
+      name: 'vitals',
+      testMatch: /vitals\.spec\.ts/,
+    },
+    {
       name: 'localhost',
       testMatch: /localhost\.spec\.ts/,
       dependencies: ['auth'],

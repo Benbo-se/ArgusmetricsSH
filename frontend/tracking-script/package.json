@@ -3,10 +3,10 @@
   "version": "2.0.0",
   "description": "Argusmetrics tracking script - privacy-first analytics. Single source (src/tracker.js); `npm run build` minifies and syncs the artifact everywhere it is served from.",
   "scripts": {
-    "build": "terser src/tracker.js --config-file terser.config.json -o dist/tracker.min.js && npm run check && npm run sync",
-    "check": "node check-globals.js src/tracker.js && node check-globals.js dist/tracker.min.js",
-    "sync": "cp dist/tracker.min.js ../../backend/app/static/tracker.min.js && cp dist/tracker.min.js ../../site/static/tracker.min.js",
-    "size": "wc -c src/tracker.js dist/tracker.min.js && gzip -c dist/tracker.min.js | wc -c"
+    "build": "terser src/tracker.js --config-file terser.config.json -o dist/tracker.min.js && terser src/vitals.js --config-file terser.config.json -o dist/vitals.min.js && npm run check && npm run sync",
+    "check": "node check-globals.js src/tracker.js && node check-globals.js dist/tracker.min.js && node check-globals.js src/vitals.js && node check-globals.js dist/vitals.min.js",
+    "sync": "cp dist/tracker.min.js ../../backend/app/static/tracker.min.js && cp dist/tracker.min.js ../../site/static/tracker.min.js && cp dist/vitals.min.js ../../backend/app/static/vitals.min.js && cp dist/vitals.min.js ../../site/static/vitals.min.js",
+    "size": "wc -c src/tracker.js dist/tracker.min.js dist/vitals.min.js && gzip -c dist/tracker.min.js | wc -c && gzip -c dist/vitals.min.js | wc -c"
   },
   "devDependencies": {
     "acorn": "^8.11.0",
