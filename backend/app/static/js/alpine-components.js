@@ -2160,6 +2160,7 @@ document.addEventListener('alpine:init', () => {
 
         dropOn: true,
         goalQuietOn: true,
+        anomalyOn: false,
         webhookUrl: '',
         testing: false,
         testResult: '',
@@ -2169,6 +2170,7 @@ document.addEventListener('alpine:init', () => {
         get threshold() { return modelFor(this, 'spikeThreshold') },
         get dropEnabled() { return modelFor(this, 'dropOn') },
         get goalQuietEnabled() { return modelFor(this, 'goalQuietOn') },
+        get anomalyEnabled() { return modelFor(this, 'anomalyOn') },
         get webhook() { return modelFor(this, 'webhookUrl') },
         saving: false,
         showSuccess: false,
@@ -2180,6 +2182,7 @@ document.addEventListener('alpine:init', () => {
             this.spikeThreshold = Number(this.$el.dataset.threshold || 2.0)
             this.dropOn = this.$el.dataset.drop !== 'false'
             this.goalQuietOn = this.$el.dataset.goalQuiet !== 'false'
+            this.anomalyOn = this.$el.dataset.anomaly === 'true'
             this.webhookUrl = this.$el.dataset.webhook || ''
         },
 
@@ -2254,6 +2257,7 @@ document.addEventListener('alpine:init', () => {
                             email_enabled: this.alertsOn,
                             drop_enabled: this.dropOn,
                             goal_quiet_enabled: this.goalQuietOn,
+                            anomaly_enabled: this.anomalyOn,
                             webhook_url: this.webhookUrl.trim(),
                         }),
                     }

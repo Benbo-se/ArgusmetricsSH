@@ -580,6 +580,7 @@ export default function Custom404() {
      data-threshold="{{ alert_settings.spike_threshold if alert_settings else 2.0 }}"
      data-drop="{{ 'false' if alert_settings and not alert_settings.drop_enabled else 'true' }}"
      data-goal-quiet="{{ 'false' if alert_settings and not alert_settings.goal_quiet_enabled else 'true' }}"
+     data-anomaly="{{ 'true' if alert_settings and alert_settings.anomaly_enabled else 'false' }}"
      data-webhook="{{ (alert_settings.webhook_url or '') if alert_settings else '' }}">
         <div class="flex items-center justify-between mb-4">
             <div>
@@ -648,6 +649,22 @@ export default function Custom404() {
                             A goal that has had conversions every day for a week, and
                             none in the last 24 hours. Usually a checkout or a form that
                             changed. A daily target is set on each goal, on the goals page.
+                        </span>
+                    </label>
+                </div>
+
+                <div class="flex items-start">
+                    <input type="checkbox"
+                           id="anomaly-enabled"
+                           x-model="anomalyEnabled"
+                           data-anomaly
+                           class="h-4 w-4 mt-0.5 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                    <label for="anomaly-enabled" class="ml-2 block text-sm text-gray-900">
+                        <span class="font-medium">Also unusual visitors</span>
+                        <span class="block text-gray-600">
+                            A country that is rarely here carrying most of an hour, visitors
+                            loading pages faster than a person can, and referrer spam. Each
+                            at most once a day.
                         </span>
                     </label>
                 </div>

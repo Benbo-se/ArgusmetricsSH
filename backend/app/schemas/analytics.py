@@ -926,6 +926,9 @@ class AlertSettingsUpdate(BaseModel):
     goal_quiet_enabled: Optional[bool] = Field(
         default=None, description="Report a goal that converts every day and has gone a day without"
     )
+    anomaly_enabled: Optional[bool] = Field(
+        default=None, description="Report a rare country, a bot and referrer spam"
+    )
     webhook_url: Optional[str] = Field(
         default=None, max_length=500,
         description="Where alerts are also posted as JSON. An empty string removes it."
@@ -970,6 +973,7 @@ class AlertSettingsResponse(BaseModel):
     alert_email: str
     drop_enabled: bool = True
     goal_quiet_enabled: bool = True
+    anomaly_enabled: bool = False
     webhook_url: Optional[str] = None
 
     class Config:

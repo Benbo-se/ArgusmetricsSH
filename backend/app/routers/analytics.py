@@ -1584,6 +1584,7 @@ def update_alert_settings(
         settings_data.email_enabled,
         drop_enabled=settings_data.drop_enabled,
         goal_quiet_enabled=settings_data.goal_quiet_enabled,
+        anomaly_enabled=settings_data.anomaly_enabled,
         webhook_url=settings_data.webhook_url,
         change_webhook=settings_data.webhook_url is not None,
     )

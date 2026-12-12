@@ -4,6 +4,7 @@ Alert Settings model for configuring traffic spike alerts.
 Allows users to configure when they should receive alerts about unusual traffic.
 """
 from sqlalchemy import Column, DateTime, Integer, Float, Boolean, ForeignKey, String, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import func
 from app.database import Base
 
@@ -36,6 +37,11 @@ class AlertSettings(Base):
     # Whether a goal that converts every day and has gone a whole day
     # without is reported (#217). Each goal keeps its own cooldown.
     goal_quiet_enabled = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    # The other anomalies (#217): a rare country carrying the hour, a visitor
+    # loading fifty pages an hour, referrer spam. Off until asked for. When
+    # each kind last went out, as {kind: iso time}.
+    anomaly_enabled = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    anomaly_alerted_at = Column(JSONB, nullable=True)
     # Where alerts are also posted as JSON, when the owner gave an address.
     webhook_url = Column(String(500), nullable=True)
 

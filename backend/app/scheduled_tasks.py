@@ -233,6 +233,12 @@ def traffic_alerts_task():
                                 goal, usual, website.user_email, website.name
                             ):
                                 sent += 1
+                        # The other anomalies (#217), when asked for.
+                        for anomaly in alert_service.check_anomalies(website.id):
+                            if alert_service.send_anomaly_alert(
+                                website.id, anomaly, website.user_email, website.name
+                            ):
+                                sent += 1
                 except Exception as e:
                     # One bad site must not stop alerts for every other site,
                     # but the job still has to say that it failed.
