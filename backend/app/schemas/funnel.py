@@ -71,6 +71,7 @@ class FunnelStatsResponse(BaseModel):
     total_visitors: int
     ordered: bool = False
     previous: Optional[dict] = None  # the same counts for the period before
+    revenue: Optional[dict] = None  # {"orders", "revenue", "currency"} of those who finished
     steps: List[dict]  # [{"step": 1, "name": "Landing", "visitors": 100, "conversion_rate": 100}, ...]
 
     class Config:
