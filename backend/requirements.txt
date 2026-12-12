@@ -13,9 +13,9 @@
 # rest, backtracked through every version of an unrelated package, and ended
 # up at a 2010 release of ecdsa whose setup.py uses print as a statement. The
 # error named ecdsa and had nothing to do with it.
-fastapi==0.165.1
+fastapi==0.166.0
 jinja2==3.1.6
-uvicorn[standard]==0.55.0
+uvicorn[standard]==0.56.0
 python-multipart==0.0.34
 
 # Database
