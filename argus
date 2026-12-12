@@ -73,6 +73,9 @@ argus - run this Argusmetrics instance
                             (refresh, status, lookup <address>)
   bootstrap                 create the first account on a closed instance
   delete-user --email ADDR  delete an account and everything it owns, on request
+  import-matomo ...          bring a website's history over from Matomo
+                            (--website ID --matomo-url URL --site-id N --from DAY;
+                            asks for the token; --undo takes it out again)
   test [args]               the backend suite, inside the container
 
   backup                    take a dump now
@@ -318,6 +321,11 @@ case "$command" in
         running || die "$BACKEND_CONTAINER is not running. Try: ./argus up"
         TTY=""; [ -t 0 ] && [ -t 1 ] && TTY="-t"
         docker exec -i $TTY -w /app "$BACKEND_CONTAINER" python -m app.delete_user "$@" ;;
+    # -it so the token can be asked for, never typed on the command line.
+    import-matomo)
+        running || die "$BACKEND_CONTAINER is not running. Try: ./argus up"
+        TTY=""; [ -t 0 ] && [ -t 1 ] && TTY="-t"
+        docker exec -i $TTY -e MATOMO_TOKEN -w /app "$BACKEND_CONTAINER" python -m app.import_matomo "$@" ;;
     country)   in_backend app.ip_country "$@" ;;
     networks)  in_backend app.hosting_networks "$@" ;;
     test)
