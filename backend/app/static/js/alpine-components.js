@@ -2686,6 +2686,18 @@ document.addEventListener('alpine:init', () => {
             if (!this.hasPrevious) return ''
             return `${this.stats.previous.conversion_rate.toFixed(1)}% the ${this.days} days before`
         },
+        // What the ones who finished spent (#209), when they ordered.
+        get hasRevenue() { return !!(this.stats && this.stats.revenue) },
+        get revenueAmount() {
+            if (!this.hasRevenue) return ''
+            const r = this.stats.revenue
+            return `${r.revenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${r.currency}`
+        },
+        get revenueOrders() {
+            if (!this.hasRevenue) return ''
+            const n = this.stats.revenue.orders
+            return `from ${n.toLocaleString('en-US')} order${n === 1 ? '' : 's'} by those who finished`
+        },
         get previousClass() {
             if (!this.hasPrevious || !this.stats.steps.length) return ''
             const now = this.stats.steps[this.stats.steps.length - 1].conversion_rate

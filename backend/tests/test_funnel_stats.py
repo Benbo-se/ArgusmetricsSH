@@ -165,3 +165,30 @@ def test_a_step_that_is_neither_or_both_is_refused(owner_client, website):
         })
         assert response.status_code == 422
         assert "a page or an event" in response.text
+
+
+def test_what_the_finishers_spent(db, website):
+    f = make_funnel(db, website["id"], steps=STEPS[:2])
+    for v in ("a", "b"):
+        visit(db, website, v, "/product")
+    visit(db, website, "a", "/cart")
+    for visitor, kind, order, amount in (("a", "purchase", "o1", 300), ("a", "refund", "o1", 50),
+                                         ("b", "purchase", "o2", 999)):
+        db.execute(
+            text("INSERT INTO ecommerce_events (website_id, event_type, event_name, transaction_id, "
+                 "revenue, currency, visitor_hash, timestamp) VALUES (:w, :k, :k, :o, :r, 'SEK', :v, :t)"),
+            {"w": website["id"], "k": kind, "o": order, "r": amount, "v": visitor, "t": NOW - timedelta(hours=20)},
+        )
+    db.commit()
+
+    stats = funnel_stats(db, f, now=NOW)
+
+    assert stats["revenue"] == {"orders": 1, "revenue": 250.0, "currency": "SEK"}, (
+        "only the one who finished, net of the refund"
+    )
+
+
+def test_no_orders_no_revenue(db, website):
+    f = make_funnel(db, website["id"])
+    visit(db, website, "a", "/product")
+    assert funnel_stats(db, f, now=NOW)["revenue"] is None

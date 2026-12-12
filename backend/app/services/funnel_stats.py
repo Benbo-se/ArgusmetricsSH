@@ -86,10 +86,10 @@ def _times(db, funnel: Funnel, step: dict, start: datetime, end: datetime,
     return reached
 
 
-def _walk(steps: List[dict], per_step: List[Dict[str, List[datetime]]], ordered: bool) -> List[int]:
-    """Visitors still in after each step."""
+def _walk(steps: List[dict], per_step: List[Dict[str, List[datetime]]], ordered: bool):
+    """Visitors still in after each step, and the ones who finished."""
     if not steps:
-        return []
+        return [], set()
     counts = []
     if not ordered:
         remaining: Set[str] = set(per_step[0])
@@ -97,7 +97,7 @@ def _walk(steps: List[dict], per_step: List[Dict[str, List[datetime]]], ordered:
         for reached in per_step[1:]:
             remaining &= set(reached)
             counts.append(len(remaining))
-        return counts
+        return counts, remaining
 
     # In order: the earliest time each visitor could be at the current step,
     # having gone through every one before it in that order.
@@ -114,12 +114,52 @@ def _walk(steps: List[dict], per_step: List[Dict[str, List[datetime]]], ordered:
                 following[visitor] = times[i]
         at = following
         counts.append(len(at))
-    return counts
+    return counts, set(at)
 
 
-def _count(db, funnel, steps, start, end, filters) -> List[int]:
+def _count(db, funnel, steps, start, end, filters):
     per_step = [_times(db, funnel, step, start, end, filters) for step in steps]
     return _walk(steps, per_step, bool(getattr(funnel, "ordered", False)))
+
+
+def finishers_revenue(db, website_id: int, visitors: Set[str], start, end) -> Optional[dict]:
+    """What the visitors who finished spent in the period: net of refunds,
+    in the currency the website sells the most orders in, each order counted
+    by its transaction. The goals page's rule (goal_revenue), for one set of
+    visitors. None when they ordered nothing."""
+    from sqlalchemy import distinct, select
+
+    from app.models.ecommerce_event import EcommerceEvent
+
+    if not visitors:
+        return None
+    currency = db.execute(
+        select(EcommerceEvent.currency)
+        .where(EcommerceEvent.website_id == website_id, EcommerceEvent.event_type == "purchase")
+        .group_by(EcommerceEvent.currency)
+        .order_by(func.count(EcommerceEvent.id).desc(), EcommerceEvent.currency)
+        .limit(1)
+    ).scalar()
+    if not currency:
+        return None
+    is_purchase = EcommerceEvent.event_type == "purchase"
+    orders, revenue = db.execute(
+        select(
+            func.count(distinct(case((is_purchase, EcommerceEvent.transaction_id)))),
+            func.sum(case((is_purchase, EcommerceEvent.revenue), else_=-EcommerceEvent.revenue)),
+        ).where(
+            EcommerceEvent.website_id == website_id,
+            EcommerceEvent.timestamp >= start,
+            EcommerceEvent.timestamp < end,
+            EcommerceEvent.event_type.in_(("purchase", "refund")),
+            EcommerceEvent.currency == currency,
+            EcommerceEvent.revenue.isnot(None),
+            EcommerceEvent.visitor_hash.in_(list(visitors)),
+        )
+    ).one()
+    if not orders:
+        return None
+    return {"orders": orders, "revenue": round(float(revenue or 0), 2), "currency": currency}
 
 
 def funnel_stats(
@@ -130,8 +170,8 @@ def funnel_stats(
     start = now - timedelta(days=days)
     steps = sorted(funnel.steps or [], key=lambda s: s.get("step") or 0)
 
-    counts = _count(db, funnel, steps, start, now, filters)
-    before = _count(db, funnel, steps, start - timedelta(days=days), start, filters)
+    counts, finished = _count(db, funnel, steps, start, now, filters)
+    before, _ = _count(db, funnel, steps, start - timedelta(days=days), start, filters)
 
     entered = counts[0] if counts else 0
     entered_before = before[0] if before else 0
@@ -151,6 +191,8 @@ def funnel_stats(
             }
             for step, n, b in zip(steps, counts, before)
         ],
+        # What the ones who finished went on to spend (#209).
+        "revenue": finishers_revenue(db, funnel.website_id, finished, start, now),
         "previous": {
             "total_visitors": entered_before,
             "completed": completed_before,

@@ -59,6 +59,9 @@
                                     <p class="text-3xl font-bold text-gray-900 tabular-nums" x-text="conversionRate"></p>
                                     <p class="text-xs text-gray-500">of <span x-text="totalVisitors"></span> who entered finished</p>
                                     <p x-show="hasPrevious" class="funnel-before text-xs" :class="previousClass" x-text="previousLabel" data-funnel-previous></p>
+                                    <p x-show="hasRevenue" class="funnel-revenue text-xs" data-funnel-revenue
+                                       title="Orders in the period by the visitors who finished, net of refunds">
+                                        <b x-text="revenueAmount"></b> <span x-text="revenueOrders"></span></p>
                                 </div>
                                 <button @click="confirmDelete" aria-label="Delete" title="Delete"
                                         class="goal-action is-danger p-1.5 rounded-md text-gray-400">
