@@ -1559,7 +1559,7 @@ argus.trackEcommerce('purchase', {
                         </div>
 
                         <p class="text-gray-700 mb-4">
-                            A token belongs to one website. One created to read can only read, and answers 404 for every other website, including others you own. Sending events takes a token of the other kind, see <a href="#server-events" class="text-blue-600 hover:underline">Events from Your Server</a>.
+                            A token belongs to one website. One created to read can only read, and answers 404 for every other website, including others you own. A token can be made to stop working after 30 days, 90 days or a year; after that it is refused like a token that never existed, and the settings page says it has expired. Sending events takes a token of the other kind, see <a href="#server-events" class="text-blue-600 hover:underline">Events from Your Server</a>.
                         </p>
                         <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-6 overflow-x-auto">
                             <pre><code>GET /api/v1/analytics/stats/{website_id}?start_date=&amp;end_date=

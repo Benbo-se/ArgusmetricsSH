@@ -851,6 +851,10 @@ class ApiTokenCreate(BaseModel):
             "'events' sends events through the server API and reads nothing."
         ),
     )
+    expires_in_days: Optional[int] = Field(
+        default=None, ge=1, le=3650,
+        description="Days until the token stops working. Leave out for one that does not expire.",
+    )
 
 
 class ApiTokenResponse(BaseModel):
@@ -868,6 +872,7 @@ class ApiTokenResponse(BaseModel):
     scope: str = "read"
     token: Optional[str] = Field(None, description="Only shown once on creation")
     created_at: datetime
+    expires_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -888,6 +893,7 @@ class ApiTokenListItem(BaseModel):
     scope: str = "read"
     created_at: datetime
     last_used_at: Optional[datetime] = None
+    expires_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
