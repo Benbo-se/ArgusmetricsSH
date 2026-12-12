@@ -699,6 +699,71 @@ def get_dashboard_stats(
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to retrieve statistics")
 
 
+@router.get("/query/{website_id}")
+def query_stats(
+    request: Request,
+    website_id: int,
+    metrics: Optional[str] = Query(
+        None, description="Comma separated: visitors, pageviews, visits, bounce_rate, "
+                          "visit_duration, views_per_visit. Default visitors,pageviews."),
+    dimension: Optional[str] = Query(
+        None, description="One of date, hour, page, referrer, country, device, browser, os, "
+                          "language, hostname, utm_source, utm_medium, utm_campaign, utm_content, utm_term"),
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    order: Optional[str] = Query(None, description="A metric or the dimension, with :asc or :desc"),
+    limit: int = Query(100, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    authorization: Optional[str] = Header(None),
+    x_api_token: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_or_token),
+    website_service: WebsiteService = Depends(get_website_service),
+    db: Session = Depends(get_db),
+):
+    """Choose the metrics, cut them by one dimension, filter them (#212).
+
+    Filters are the dashboard's, written the same way in the query string:
+    country=SE, page__contains=/blog, utm_source__not=newsletter. A visit
+    belongs to the dimension value of its first pageview.
+    """
+    from app.services import stats_query
+
+    website = website_service.get_website_by_id(website_id, current_user.email)
+    if not website:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Website not found or access denied")
+    _enforce_token_scope(current_user, website_id)
+    tz = site_timezone(website)
+    try:
+        start, end = parse_api_window(start_date, end_date, tz)
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid date format")
+
+    filters = FilterSet.from_query(request.query_params)
+    try:
+        chosen = stats_query.parse_metrics(metrics)
+        cut = stats_query.parse_dimension(dimension)
+        answer = stats_query.run(
+            db, website_id, tz, start, end, chosen, cut, filters,
+            limit=limit, offset=offset, order=order,
+        )
+    except stats_query.QueryError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    return {
+        "website_id": website_id,
+        "start_date": start.isoformat(),
+        "end_date": end.isoformat(),
+        "time_zone": tz,
+        "metrics": chosen,
+        "dimension": cut.name if cut else None,
+        "filters": [{"dimension": f.dimension, "operator": f.operator, "value": f.value}
+                    for f in filters.filters],
+        "limit": limit,
+        "offset": offset,
+        **answer,
+    }
+
+
 @router.get("/realtime/{website_id}", response_model=RealtimeStatsResponse)
 def get_realtime_stats(
     website_id: int,
