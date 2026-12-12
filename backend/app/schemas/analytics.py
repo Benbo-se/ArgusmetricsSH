@@ -636,6 +636,17 @@ class GoalCreate(BaseModel):
         description="The currency `value` is in, three letters (SEK, EUR, USD)",
         example="SEK",
     )
+    daily_target: Optional[int] = Field(
+        None,
+        ge=1,
+        le=1_000_000_000,
+        description=(
+            "Conversions in one day, in the website's time zone, to be told "
+            "about by mail and webhook. Null for none. Left out of an update, "
+            "the goal keeps the target it has."
+        ),
+        example=50,
+    )
     event_properties: Optional[Dict[str, Any]] = Field(
         None,
         description=(
@@ -700,6 +711,7 @@ class GoalResponse(BaseModel):
     value: Optional[float] = None
     currency: Optional[str] = None
     event_properties: Optional[Dict[str, str]] = None
+    daily_target: Optional[int] = None
     created_at: datetime
 
     class Config:
@@ -895,6 +907,9 @@ class AlertSettingsUpdate(BaseModel):
     drop_enabled: Optional[bool] = Field(
         default=None, description="Report an hour with no pageviews where there are always some"
     )
+    goal_quiet_enabled: Optional[bool] = Field(
+        default=None, description="Report a goal that converts every day and has gone a day without"
+    )
     webhook_url: Optional[str] = Field(
         default=None, max_length=500,
         description="Where alerts are also posted as JSON. An empty string removes it."
@@ -938,6 +953,7 @@ class AlertSettingsResponse(BaseModel):
     email_enabled: bool
     alert_email: str
     drop_enabled: bool = True
+    goal_quiet_enabled: bool = True
     webhook_url: Optional[str] = None
 
     class Config:

@@ -1224,14 +1224,16 @@ export default function Document() {
                     <section id="alerts" class="mb-12">
                         <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Traffic Alerts</h2>
                         <p class="text-gray-700 mb-4">
-                            Two things are worth hearing about without opening the dashboard: an hour far busier than usual, and an hour with nothing at all. An owner or admin switches alerts on under the website's Settings, in the section Traffic Alerts. They are checked once an hour.
+                            Some things are worth hearing about without opening the dashboard: an hour far busier than usual, an hour with nothing at all, a goal that stops converting, and a goal that reaches the number you hoped for. An owner or admin switches alerts on under the website's Settings, in the section Traffic Alerts; a target is set on the goal itself. They are checked once an hour.
                         </p>
                         <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
                             <li><strong>A spike.</strong> The last hour is compared with the same hour of the day over the previous seven days, so a morning that is busy every day is not a spike. You choose how far above usual an hour has to be, from one and a half to ten times. At most one alert in six hours.</li>
                             <li><strong>A silent hour.</strong> The last hour had no pageviews at all, and the same hour had some on every one of the previous seven days, five or more on average. On a site with steady traffic that nearly always means the tracking script is no longer on the page: a redesign, a new template, a consent tool. At most one alert a day, and it can be switched off on its own.</li>
+                            <li><strong>A goal that stops.</strong> A goal had no conversions in the last 24 hours, and had some in each of the seven 24-hour stretches before, three or more a day on average. The traffic can look perfectly normal while a checkout or a form is broken, and this is the alert that notices. At most one a day per goal, and it can be switched off on its own.</li>
+                            <li><strong>A daily target.</strong> On the goals page, a goal can say <em>Tell me when it reaches</em> a number of conversions in a day. The first hour the day's count reaches it, in the website's time zone, an alert goes out, once that day. It is asked for on the goal, so it does not wait for the Traffic Alerts switch.</li>
                         </ul>
                         <p class="text-gray-700 mb-4">
-                            Alerts are mailed to the website's owner. Traffic from <a href="#hosting-traffic" class="text-blue-600 hover:underline">hosting providers</a> and traffic your <a href="#blocking" class="text-blue-600 hover:underline">rules</a> leave out is not counted in either.
+                            Alerts are mailed to the website's owner. Traffic from <a href="#hosting-traffic" class="text-blue-600 hover:underline">hosting providers</a> and traffic your <a href="#blocking" class="text-blue-600 hover:underline">rules</a> leave out is not counted in the traffic alerts.
                         </p>
 
                         <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">To a Webhook</h3>
@@ -1251,7 +1253,7 @@ Content-Type: application/json
   "typical_hourly": 12.4
 }</code></pre>
                         <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
-                            <li><code>event</code> is <code>traffic_spike</code>, <code>traffic_drop</code> or <code>test</code>. A spike also carries <code>threshold</code>.</li>
+                            <li><code>event</code> is <code>traffic_spike</code>, <code>traffic_drop</code>, <code>goal_quiet</code>, <code>goal_target</code> or <code>test</code>. A spike also carries <code>threshold</code>. The two goal alerts carry <code>goal</code> with its <code>id</code> and <code>name</code>; a quiet goal has <code>conversions_last_24h</code> and <code>typical_daily</code>, a target <code>conversions_today</code> and <code>daily_target</code>.</li>
                             <li>Answer with any 2xx within five seconds. Anything else counts as not delivered, a redirect included, and is not retried: the next check is an hour away.</li>
                             <li>The address has to be <code>https</code> and on the public internet. An address inside your own network is refused, and so is a name that resolves to one.</li>
                             <li>Send a test from the settings page before relying on it. The page shows what your address answered.</li>

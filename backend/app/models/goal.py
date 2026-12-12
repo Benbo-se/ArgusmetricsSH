@@ -3,7 +3,7 @@ Goal model for tracking custom conversion events.
 
 Goals allow users to track specific events like signups, purchases, downloads, etc.
 """
-from sqlalchemy import CheckConstraint, Column, Integer, String, DateTime, ForeignKey, Index, Numeric
+from sqlalchemy import CheckConstraint, Column, Date, Integer, String, DateTime, ForeignKey, Index, Numeric
 from sqlalchemy.sql import func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
@@ -40,6 +40,13 @@ class Goal(Base):
     # measure it by. Both or neither (goals_value_with_currency).
     value = Column(Numeric(12, 2), nullable=True)
     currency = Column(String(3), nullable=True)
+    # Conversions in one day, in the website's time zone, that the owner
+    # wants to hear about (#217). NULL for none. The alert goes once a day,
+    # and target_alerted_on is the local date it last went.
+    daily_target = Column(Integer, nullable=True)
+    target_alerted_on = Column(Date, nullable=True)
+    # When this goal was last reported as having stopped converting.
+    quiet_alerted_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships
@@ -55,6 +62,10 @@ class Goal(Base):
         CheckConstraint(
             '(value IS NULL) = (currency IS NULL) AND (value IS NULL OR value > 0)',
             name='goals_value_with_currency',
+        ),
+        CheckConstraint(
+            'daily_target IS NULL OR daily_target > 0',
+            name='goals_daily_target_positive',
         ),
     )
 

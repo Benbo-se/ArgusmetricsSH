@@ -5,11 +5,12 @@ Monitors traffic patterns and sends alerts when unusual activity is detected.
 """
 import logging
 from html import escape
-from typing import Optional
+from typing import List, Optional, Tuple
 from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, func, or_
 
+from app.models.goal import Goal, GoalConversion
 from app.models.pageview import Pageview
 from app.services.filters import counted
 from app.models.website import Website
@@ -34,6 +35,15 @@ DROP_COOLDOWN = timedelta(hours=24)
 #: average. A site that is sometimes empty at four in the morning must not
 #: hear about it.
 DROP_MIN_TYPICAL = 5
+
+#: A goal is reported as having stopped once a day at most. Like the silent
+#: hour it stops by itself: after a week without conversions there is no
+#: usual left to compare with.
+GOAL_QUIET_COOLDOWN = timedelta(hours=24)
+#: What "this goal converts every day" means: at least one conversion in
+#: each of the seven 24-hour stretches before the last one, and at least this
+#: many a day on average. A goal that converts twice a week never qualifies.
+GOAL_QUIET_MIN_DAILY = 3
 
 
 class AlertService:
@@ -409,6 +419,216 @@ Argusmetrics
             logger.error(f"Error sending spike alert: {e}", exc_info=True)
             return False
 
+    # --- goals (#217) ---------------------------------------------------------
+
+    def check_goal_targets(self, website) -> List[Tuple[Goal, int]]:
+        """Goals that have reached their daily target today, in the website's
+        time zone, and have not been reported for it yet today: (goal, count).
+
+        A target is set on the goal itself, so it does not wait for the
+        traffic-alert switch: somebody who typed a number asked for it.
+        """
+        from app.utils.date_helpers import day_start, local_date, site_timezone
+
+        tz = site_timezone(website)
+        now = datetime.now(timezone.utc)
+        today = local_date(now, tz)
+        goals = self.db.query(Goal).filter(
+            Goal.website_id == website.id,
+            Goal.daily_target.isnot(None),
+            or_(Goal.target_alerted_on.is_(None), Goal.target_alerted_on != today),
+        ).all()
+        if not goals:
+            return []
+
+        counts = dict(self.db.query(
+            GoalConversion.goal_id, func.count(GoalConversion.id)
+        ).filter(
+            GoalConversion.website_id == website.id,
+            GoalConversion.goal_id.in_([g.id for g in goals]),
+            GoalConversion.timestamp >= day_start(today, tz),
+        ).group_by(GoalConversion.goal_id).all())
+
+        return [(g, counts.get(g.id, 0)) for g in goals if counts.get(g.id, 0) >= g.daily_target]
+
+    def check_quiet_goals(self, website_id: int) -> List[Tuple[Goal, float]]:
+        """Goals that convert every day and have had none for a whole day:
+        (goal, usual conversions a day).
+
+        The same narrow test as the silent hour, over days instead of hours:
+        nothing at all in the last 24 hours, and something in each of the
+        seven 24-hour stretches before it, GOAL_QUIET_MIN_DAILY or more on
+        average. It is how a broken checkout or a form that stopped sending
+        shows up, while the traffic itself looks normal.
+        """
+        settings = self.db.query(AlertSettings).filter(
+            AlertSettings.website_id == website_id
+        ).first()
+        if not settings or not settings.email_enabled or not settings.goal_quiet_enabled:
+            return []
+
+        now = datetime.now(timezone.utc)
+        goals = self.db.query(Goal).filter(
+            Goal.website_id == website_id,
+            or_(Goal.quiet_alerted_at.is_(None), Goal.quiet_alerted_at <= now - GOAL_QUIET_COOLDOWN),
+        ).all()
+        if not goals:
+            return []
+
+        in_day = [
+            and_(
+                GoalConversion.timestamp >= now - timedelta(days=d + 1),
+                GoalConversion.timestamp < now - timedelta(days=d),
+            )
+            for d in range(0, BASELINE_DAYS + 1)
+        ]
+        rows = self.db.query(
+            GoalConversion.goal_id,
+            *[func.count(GoalConversion.id).filter(day) for day in in_day],
+        ).filter(
+            GoalConversion.website_id == website_id,
+            GoalConversion.goal_id.in_([g.id for g in goals]),
+            GoalConversion.timestamp >= now - timedelta(days=BASELINE_DAYS + 1),
+        ).group_by(GoalConversion.goal_id).all()
+
+        by_goal = {g.id: g for g in goals}
+        quiet = []
+        for row in rows:
+            current, before = row[1], list(row[2:])
+            if current > 0 or min(before) == 0:
+                continue
+            usual = sum(before) / BASELINE_DAYS
+            if usual >= GOAL_QUIET_MIN_DAILY:
+                quiet.append((by_goal[row[0]], round(usual, 1)))
+        return quiet
+
+    def _goals_url(self, website_id: int) -> str:
+        return f"{settings.BASE_URL}/dashboard/website/{website_id}/goals"
+
+    def send_goal_target_alert(
+        self, goal: Goal, count: int, user_email: str, website_name: str
+    ) -> bool:
+        """Tell the owner that a goal reached its target for the day."""
+        try:
+            website_id = goal.website_id
+            sentence = (
+                f"{goal.name} on {website_name} has reached {count:,} conversions today, "
+                f"against a target of {goal.daily_target:,}."
+            )
+            subject = f"{goal.name} reached {count:,} today - {website_name}"
+            text_body = f"""
+{sentence}
+
+This is the target set on the goal. It is reported once a day, the first
+hour it is reached.
+
+{self._goals_url(website_id)}
+
+Argusmetrics
+            """
+            html_body = email_layout.render(
+                eyebrow="Goal alert",
+                heading_html=(
+                    f"{escape(goal.name)} reached {email_layout.aside(f'{count:,}')} today."
+                ),
+                preheader=sentence,
+                body=[
+                    email_layout.comparison([
+                        ("The target", goal.daily_target, False),
+                        ("Today so far", count, True),
+                    ]),
+                    email_layout.text(
+                        "This is the target set on the goal. It is reported once a day, "
+                        "the first hour it is reached."),
+                    email_layout.button("See the goals", self._goals_url(website_id)),
+                ],
+                reason="You are getting this because a daily target is set on this goal.",
+            )
+            delivered = self._deliver(
+                website_id, user_email, subject, text_body, html_body,
+                self.webhook_payload(
+                    "goal_target", website_id, website_name, sentence,
+                    goal={"id": goal.id, "name": goal.name},
+                    conversions_today=count, daily_target=goal.daily_target,
+                ),
+            )
+            if delivered:
+                from app.utils.date_helpers import local_date, site_timezone
+
+                website = self.db.query(Website).filter(Website.id == website_id).first()
+                self._remember_goal(goal, "target_alerted_on",
+                                    local_date(datetime.now(timezone.utc), site_timezone(website)))
+            return delivered
+        except Exception as e:
+            logger.error(f"Error sending goal target alert: {e}", exc_info=True)
+            return False
+
+    def send_goal_quiet_alert(
+        self, goal: Goal, usual: float, user_email: str, website_name: str
+    ) -> bool:
+        """Tell the owner that a goal which converts every day has stopped."""
+        try:
+            website_id = goal.website_id
+            usual_text = f"{usual:g}"
+            sentence = (
+                f"{goal.name} on {website_name} has had no conversions in the last 24 hours. "
+                f"It usually has about {usual_text} a day."
+            )
+            subject = f"No conversions on {goal.name} in a day - {website_name}"
+            text_body = f"""
+{sentence}
+
+Every one of the previous seven days had conversions. When the traffic is
+normal and a goal stops, the usual cause is the thing the goal counts: a
+checkout, a form or a thank-you page that changed or broke.
+
+{self._goals_url(website_id)}
+
+Argusmetrics
+            """
+            html_body = email_layout.render(
+                eyebrow="Goal alert",
+                heading_html=(
+                    f"{escape(goal.name)} has had {email_layout.aside('no conversions')} in a day."
+                ),
+                preheader=f"It usually has about {usual_text} a day.",
+                body=[
+                    email_layout.comparison([
+                        ("A usual day", round(usual), False),
+                        ("The last 24 hours", 0, True),
+                    ]),
+                    email_layout.text(
+                        "Every one of the previous seven days had conversions. When the traffic "
+                        "is normal and a goal stops, the usual cause is the thing the goal counts: "
+                        "a checkout, a form or a thank-you page that changed or broke."),
+                    email_layout.button("See the goals", self._goals_url(website_id)),
+                ],
+                reason="You are getting this because traffic alerts are switched on for this website.",
+            )
+            delivered = self._deliver(
+                website_id, user_email, subject, text_body, html_body,
+                self.webhook_payload(
+                    "goal_quiet", website_id, website_name, sentence,
+                    goal={"id": goal.id, "name": goal.name},
+                    conversions_last_24h=0, typical_daily=usual,
+                ),
+            )
+            if delivered:
+                self._remember_goal(goal, "quiet_alerted_at", datetime.now(timezone.utc))
+            return delivered
+        except Exception as e:
+            logger.error(f"Error sending goal quiet alert: {e}", exc_info=True)
+            return False
+
+    def _remember_goal(self, goal: Goal, column: str, value) -> None:
+        """Start a goal's own cooldown; logged and swallowed like _remember_alert."""
+        try:
+            setattr(goal, column, value)
+            self.db.commit()
+        except Exception as e:
+            self.db.rollback()
+            logger.error(f"Could not record the alert for goal {goal.id}: {e}")
+
     def _remember_alert(self, website_id: int, column: str = "last_alerted_at") -> None:
         """Start the cooldown. A failure here must not turn a sent mail into a
         reported failure, so it is logged and swallowed."""
@@ -497,6 +717,7 @@ Argusmetrics
         drop_enabled: Optional[bool] = None,
         webhook_url: Optional[str] = None,
         change_webhook: bool = False,
+        goal_quiet_enabled: Optional[bool] = None,
     ) -> Optional[AlertSettings]:
         """
         Update alert settings for a website.
@@ -530,6 +751,8 @@ Argusmetrics
             # written before these existed must not switch one off by saving.
             if drop_enabled is not None:
                 settings.drop_enabled = drop_enabled
+            if goal_quiet_enabled is not None:
+                settings.goal_quiet_enabled = goal_quiet_enabled
             if change_webhook:
                 settings.webhook_url = webhook_url or None
             self.db.commit()

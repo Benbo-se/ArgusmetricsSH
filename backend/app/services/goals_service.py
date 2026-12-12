@@ -385,6 +385,7 @@ class GoalsService:
         value: Optional[float] = None,
         currency: Optional[str] = None,
         event_properties: Optional[Dict[str, str]] = None,
+        daily_target: Optional[int] = None,
     ) -> Optional[Goal]:
         """Create a new goal for a website: an event, or a page.
 
@@ -426,6 +427,7 @@ class GoalsService:
                 value=value,
                 currency=currency if value is not None else None,
                 event_properties=None if path_pattern is not None else (event_properties or None),
+                daily_target=daily_target,
             )
 
             self.db.add(goal)

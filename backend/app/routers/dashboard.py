@@ -1221,6 +1221,7 @@ async def website_goals(
             "event_properties": goal.event_properties,
             "value": float(goal.value) if goal.value is not None else None,
             "value_currency": goal.currency,
+            "daily_target": goal.daily_target,
             "created_at": goal.created_at.isoformat() if goal.created_at else None,
             **activity["goals"].get(goal.id, quiet),
             **spent.get(goal.id, nothing),

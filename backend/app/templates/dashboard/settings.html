@@ -578,13 +578,15 @@ export default function Custom404() {
      data-enabled="{{ 'true' if alert_settings and alert_settings.email_enabled else 'false' }}"
      data-threshold="{{ alert_settings.spike_threshold if alert_settings else 2.0 }}"
      data-drop="{{ 'false' if alert_settings and not alert_settings.drop_enabled else 'true' }}"
+     data-goal-quiet="{{ 'false' if alert_settings and not alert_settings.goal_quiet_enabled else 'true' }}"
      data-webhook="{{ (alert_settings.webhook_url or '') if alert_settings else '' }}">
         <div class="flex items-center justify-between mb-4">
             <div>
                 <h2 class="text-lg font-semibold text-gray-900">Traffic Alerts</h2>
                 <p class="text-sm text-gray-600 mt-1">
                     Hear about it when an hour's traffic jumps well above what this
-                    site normally sees at that time of day, or stops altogether
+                    site normally sees at that time of day, when it stops altogether,
+                    or when a goal stops converting
                 </p>
             </div>
         </div>
@@ -633,6 +635,22 @@ export default function Custom404() {
                     </label>
                 </div>
 
+                <div class="flex items-start">
+                    <input type="checkbox"
+                           id="goal-quiet-enabled"
+                           x-model="goalQuietEnabled"
+                           data-goal-quiet
+                           class="h-4 w-4 mt-0.5 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                    <label for="goal-quiet-enabled" class="ml-2 block text-sm text-gray-900">
+                        <span class="font-medium">Also when a goal stops converting</span>
+                        <span class="block text-gray-600">
+                            A goal that has had conversions every day for a week, and
+                            none in the last 24 hours. Usually a checkout or a form that
+                            changed. A daily target is set on each goal, on the goals page.
+                        </span>
+                    </label>
+                </div>
+
                 <div>
                     <label for="alert-webhook" class="block text-sm font-medium text-gray-700 mb-1">
                         Also post alerts to a webhook
@@ -663,7 +681,7 @@ export default function Custom404() {
                         Compared against the same hour across the past week, so a normally
                         busy Monday morning does not trigger one. Alerts go to
                         <span class="font-medium">{{ website.user_email }}</span>:
-                        a spike at most once in six hours, a silent hour at most once a day.
+                        a spike at most once in six hours, a silent hour or a quiet goal at most once a day.
                     </p>
                 </div>
             </div>
