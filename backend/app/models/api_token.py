@@ -40,6 +40,8 @@ class ApiToken(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     last_used_at = Column(DateTime(timezone=True), nullable=True)
     scope = Column(String(16), nullable=False, default="read", server_default="read")
+    # After this the token is refused (#212). NULL: it does not expire.
+    expires_at = Column(DateTime(timezone=True), nullable=True)
 
     # Index for fast token lookups
     __table_args__ = (

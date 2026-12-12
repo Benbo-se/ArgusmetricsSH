@@ -957,7 +957,7 @@ export default function Custom404() {
                             <span class="token-kind" :class="kindClass" x-text="kindLabel"></span>
                         </div>
                         <div class="text-xs text-gray-500 mt-0.5">
-                            Created <span x-text="createdAt"></span> · <span x-text="lastUsed"></span>
+                            Created <span x-text="createdAt"></span> · <span x-text="lastUsed"></span><span x-show="hasExpiry" :class="expiryClass" x-text="expiryLabel" data-token-expires></span>
                         </div>
                     </div>
                     <div class="flex items-center gap-3 text-sm">
@@ -1003,6 +1003,16 @@ export default function Custom404() {
                     <input type="text" id="token-name" x-model="chosenName" maxlength="255" required
                            placeholder="Shop backend"
                            class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <div>
+                    <label for="token-expiry" class="block text-sm font-medium text-gray-700 mb-1">Stops working</label>
+                    <select id="token-expiry" x-model="chosenExpiry" data-token-expiry
+                            class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">Never</option>
+                        <option value="30">In 30 days</option>
+                        <option value="90">In 90 days</option>
+                        <option value="365">In a year</option>
+                    </select>
                 </div>
                 <button type="submit" :disabled="isSaving" :class="saveClass"
                         class="px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">

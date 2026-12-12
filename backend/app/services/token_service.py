@@ -7,7 +7,8 @@ import hashlib
 import logging
 import secrets
 from typing import Optional, List, Tuple
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.models.api_token import ApiToken
@@ -48,6 +49,7 @@ class TokenService:
         website_id: int,
         name: str,
         scope: str = ApiToken.SCOPE_READ,
+        expires_in_days: Optional[int] = None,
     ) -> Optional[Tuple[ApiToken, str]]:
         """
         Create a new API token for a website.
@@ -80,7 +82,11 @@ class TokenService:
                 name=name,
                 token=token_hash,
                 scope=scope,
-                created_at=datetime.utcnow()
+                created_at=datetime.utcnow(),
+                expires_at=(
+                    datetime.now(timezone.utc) + timedelta(days=expires_in_days)
+                    if expires_in_days else None
+                ),
             )
 
             self.db.add(token)
@@ -115,6 +121,9 @@ class TokenService:
             api_token = self.db.query(ApiToken).filter(
                 ApiToken.token == token_hash,
                 ApiToken.scope == ApiToken.SCOPE_READ,
+                # An expired token is no token (#212), as in the database's
+                # own resolver.
+                or_(ApiToken.expires_at.is_(None), ApiToken.expires_at > func.now()),
             ).first()
 
             if not api_token:

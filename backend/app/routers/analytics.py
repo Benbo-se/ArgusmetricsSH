@@ -1476,7 +1476,9 @@ def create_api_token(
         )
 
     # Create token
-    result = token_service.create_token(website_id, token_data.name, token_data.scope)
+    result = token_service.create_token(
+        website_id, token_data.name, token_data.scope, expires_in_days=token_data.expires_in_days
+    )
     if not result:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to create token")
 

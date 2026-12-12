@@ -1829,6 +1829,8 @@ document.addEventListener('alpine:init', () => {
         loaded: false,
         name: '',
         scope: 'read',
+        //: Days until the token stops working, as the select has it; '' never.
+        expiry: '',
         saving: false,
         errorMessage: '',
         createdToken: '',
@@ -1836,6 +1838,7 @@ document.addEventListener('alpine:init', () => {
 
         get chosenName() { return modelFor(this, 'name') },
         get chosenScope() { return modelFor(this, 'scope') },
+        get chosenExpiry() { return modelFor(this, 'expiry') },
 
         get hasTokens() { return this.tokens.length > 0 },
         get hasNoTokens() { return this.loaded && this.tokens.length === 0 },
@@ -1879,7 +1882,11 @@ document.addEventListener('alpine:init', () => {
                         method: 'POST',
                         credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ name: this.name.trim(), scope: this.scope }),
+                        body: JSON.stringify({
+                            name: this.name.trim(),
+                            scope: this.scope,
+                            expires_in_days: this.expiry ? Number(this.expiry) : null,
+                        }),
                     },
                 )
                 const data = await response.json()
@@ -1940,6 +1947,15 @@ document.addEventListener('alpine:init', () => {
                 ? 'last used ' + new Date(this.token.last_used_at).toLocaleDateString()
                 : 'never used'
         },
+        // When it stops working (#212), or that it has.
+        get hasExpiry() { return !!this.token.expires_at },
+        get isExpired() { return this.hasExpiry && new Date(this.token.expires_at) <= new Date() },
+        get expiryLabel() {
+            if (!this.hasExpiry) return ''
+            const day = new Date(this.token.expires_at).toLocaleDateString()
+            return this.isExpired ? ` · expired ${day}` : ` · stops working ${day}`
+        },
+        get expiryClass() { return this.isExpired ? 'text-red-700 font-medium' : '' },
         get isAsking() { return this.asking },
         get isNotAsking() { return !this.asking },
 
