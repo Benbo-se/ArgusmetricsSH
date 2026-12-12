@@ -552,8 +552,15 @@
             </div>
             <div class="breakdown-body">
                 <div role="tabpanel" x-show="isTabActive" data-card="sources" data-tab="referrer">
+                    {# A row per source (#169), and with one source chosen its own
+                       addresses, a level down. #}
+                    {% set one_source = 'source' in filters.dimensions() %}
                     {% if stats.top_referrers and stats.top_referrers|length > 0 %}
+                    {% if one_source or not stats.top_sources %}
                     {{ referrer_list(stats.top_referrers, stats.total_pageviews) }}
+                    {% else %}
+                    {{ referrer_list(stats.top_sources, stats.total_pageviews) }}
+                    {% endif %}
                     {{ see_all('referrer', 'referrers') }}
                     {% else %}
                     <p class="rank-empty">No referrer data yet</p>

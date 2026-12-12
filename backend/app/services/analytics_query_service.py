@@ -14,7 +14,7 @@ from sqlalchemy import func, and_, case, distinct, select
 
 from app.models.pageview import Pageview
 from app.models.website import Website
-from app.services.traffic_sources import classify_channel, own_referrer_regex
+from app.services.traffic_sources import classify_channel, own_referrer_regex, source_sql
 from app.services.filters import PAGE_PATH, FilterSet, counted, engaged_row, left_out
 from app.services.visitor_dimensions import dimension_reports
 from app.utils.date_helpers import (
@@ -397,6 +397,21 @@ class AnalyticsQueryService:
              .limit(10)\
              .all()
 
+            # The same, a row per source (#169): google.se and google.com
+            # are one, and so are two pages of one site. With a source
+            # filtered, top_referrers above is that source's own addresses,
+            # which is the list the card shows a level down.
+            source = source_sql(Pageview.referrer)
+            top_sources = self.db.query(
+                source.label('source'),
+                func.count(Pageview.id).label('views')
+            ).filter(
+                and_(*base_conditions, *referrer_conditions, source.isnot(None))
+            ).group_by(source)\
+             .order_by(func.count(Pageview.id).desc())\
+             .limit(10)\
+             .all()
+
             # Top browsers
             top_browsers = self.db.query(
                 Pageview.browser,
@@ -527,6 +542,9 @@ class AnalyticsQueryService:
                 },
                 "top_referrers": [
                     {"referrer": r.referrer, "views": r.views} for r in top_referrers
+                ],
+                "top_sources": [
+                    {"source": r.source, "views": r.views} for r in top_sources
                 ],
                 "utm_campaigns": [
                     {

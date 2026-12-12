@@ -178,6 +178,14 @@ def _engagement(value: str, contains: bool):
     return engaged_row() if value == ENGAGED else false()
 
 
+def _source(value: str, contains: bool):
+    """A source as the Sources card lists it (#169): google, reddit.com."""
+    from app.services.traffic_sources import source_sql
+
+    # Lowered in SQL, so the value is bound as it came, like every other.
+    return source_sql(Pageview.referrer) == func.lower(func.trim(value))
+
+
 def _goal(value: str, contains: bool):
     """Pageviews by the visitors who reached a goal (#208).
 
@@ -216,6 +224,7 @@ DIMENSIONS: Dict[str, Dimension] = {
     d.name: d for d in (
         Dimension("page", "Page", _text(PAGE_PATH)),
         Dimension("referrer", "Referrer", _text(Pageview.referrer)),
+        Dimension("source", "Source", _source, _EXACT),
         Dimension("utm_source", "UTM source", _text(Pageview.utm_source)),
         Dimension("utm_medium", "UTM medium", _text(Pageview.utm_medium)),
         Dimension("utm_campaign", "UTM campaign", _text(Pageview.utm_campaign)),

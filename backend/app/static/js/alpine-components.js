@@ -134,6 +134,18 @@ const SEARCH_HOSTS = [
 ]
 const NEUTRAL_REFERRER_ICON = 'fas fa-globe'
 
+// The search engines listed by brand rather than by domain (#169), and
+// what their row says.
+const SOURCE_NAMES = { google: 'Google', yahoo: 'Yahoo', yandex: 'Yandex' }
+
+/** The mark for a source: a brand, or a host as a referrer would have. */
+function sourceIcon(source) {
+    if (source === 'google') return 'fab fa-google'
+    if (source === 'yahoo') return 'fab fa-yahoo'
+    if (source === 'yandex') return 'fas fa-magnifying-glass'
+    return referrerIcon(`https://${source}/`)
+}
+
 function referrerIcon(referrer) {
     const parts = referrerParts(referrer)
     if (!parts) return NEUTRAL_REFERRER_ICON
@@ -3378,15 +3390,26 @@ document.addEventListener('alpine:init', () => {
 
         get referrerRows() {
             const top = Math.max(0, ...this.topReferrers.map((r) => r.views))
-            return this.topReferrers.map((entry) => ({
-                // The stored value: what the filter is set to, and the tooltip.
-                referrer: entry.referrer,
-                name: referrerName(entry.referrer),
-                views: entry.views,
-                icon: referrerIcon(entry.referrer),
-                pct: top ? (entry.views / top) * 100 : 0,
-                share: shareOf(entry.views, this.totalPageviews),
-            }))
+            return this.topReferrers.map((entry) => entry.source !== undefined
+                // A source (#169): clicking it shows its own addresses.
+                ? {
+                    source: entry.source,
+                    referrer: entry.source,
+                    name: SOURCE_NAMES[entry.source] || entry.source,
+                    views: entry.views,
+                    icon: sourceIcon(entry.source),
+                    pct: top ? (entry.views / top) * 100 : 0,
+                    share: shareOf(entry.views, this.totalPageviews),
+                }
+                : {
+                    // The stored value: what the filter is set to, and the tooltip.
+                    referrer: entry.referrer,
+                    name: referrerName(entry.referrer),
+                    views: entry.views,
+                    icon: referrerIcon(entry.referrer),
+                    pct: top ? (entry.views / top) * 100 : 0,
+                    share: shareOf(entry.views, this.totalPageviews),
+                })
         },
     }))
 
@@ -3409,13 +3432,16 @@ document.addEventListener('alpine:init', () => {
         applyFilter() {
             const filters = this.filters
             if (this.row.path !== undefined) filters.page = this.row.path
+            else if (this.row.source !== undefined) filters.source = this.row.source
             else filters.referrer = this.row.referrer
             this.updateDashboard()
         },
         get activeClass() {
             const active = this.row.path !== undefined
                 ? this.filters.page === this.row.path
-                : this.filters.referrer === this.row.referrer
+                : this.row.source !== undefined
+                    ? this.filters.source === this.row.source
+                    : this.filters.referrer === this.row.referrer
             return active ? 'is-active' : ''
         },
     }))

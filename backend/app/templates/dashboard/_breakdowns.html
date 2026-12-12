@@ -71,7 +71,7 @@
      attribute and inject a native event handler (stored XSS).
      Script context is safe (tojson escapes </script>). -->
 {{ '' }}<script type="application/json" id="top-referrers-data">{{ referrers|tojson }}</script>
-<div class="rank-head"><span>Referrer</span><span>Views</span></div>
+<div class="rank-head"><span>{{ 'Source' if referrers and referrers[0].source is defined else 'Referrer' }}</span><span>Views</span></div>
 <div class="rank-list" x-data="topReferrersList" data-total-pageviews="{{ total }}">
     <template x-for="(row, index) in referrerRows" :key="index">
         {# The name is the host and path; the stored address

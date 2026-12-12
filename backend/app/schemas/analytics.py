@@ -479,6 +479,11 @@ class DashboardStatsResponse(BaseModel):
         default_factory=list,
         description="List of top referrer sources"
     )
+    top_sources: List[Dict[str, Any]] = Field(
+        default_factory=list,
+        description="Referrers a row per source: the host without www, Google, Yahoo and "
+                    "Yandex by brand. Filter on one with source=<value>.",
+    )
     utm_campaigns: List[UtmCampaignItem] = Field(
         default_factory=list,
         description="List of top UTM campaigns"

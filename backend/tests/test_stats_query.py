@@ -131,3 +131,14 @@ def test_a_read_token_reaches_its_own_website_only(client, db, website, traffic)
 
     assert mine.status_code == 200 and mine.json()["results"] == [{"visitors": 3, "pageviews": 4}]
     assert theirs.status_code == 404
+
+
+def test_a_row_per_source(owner_client, db, website):
+    _view(db, website, "a", 5, referrer="https://www.google.com/")
+    _view(db, website, "b", 5, referrer="https://www.google.se/")
+    _view(db, website, "c", 5, referrer="https://news.example/x")
+    db.commit()
+
+    data = _ask(owner_client, website, "dimension=source").json()
+
+    assert data["results"][0] == {"source": "google", "visitors": 2, "pageviews": 2}

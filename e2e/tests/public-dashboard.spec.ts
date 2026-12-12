@@ -60,7 +60,7 @@ test.describe('Public Dashboard', () => {
     // Referrers by name and mark, as on the owner's page.
     const referrers = panel('sources', 'referrer').locator('.rank-row');
     await expect(referrers).toHaveCount(2);
-    const reddit = referrers.filter({ hasText: 'reddit.com/r/coffee' });
+    const reddit = referrers.filter({ hasText: 'reddit.com' });
     await expect(reddit.locator('.rank-icon')).toHaveClass(/fa-reddit-alien/);
 
     // A row is not a control here: no pointer, and a click loads nothing.

@@ -209,10 +209,11 @@ test.describe('Breakdown cards and toolbar', () => {
     await expect(panel('devices', 'browser')).toBeVisible();
   });
 
-  test('referrers are listed by name, with the right mark, and filter by the stored address', async ({ page, request }) => {
+  test('sources are listed a row each, with the right mark, and a source shows its own addresses', async ({ page, request }) => {
     const { sessionToken, websiteId, trackingCode } = await createUserWithWebsite(request);
     const api = new ApiHelper(request);
     await api.track(trackingCode, '/', 'https://www.google.com/');
+    await api.track(trackingCode, '/', 'https://www.google.se/');
     await api.track(trackingCode, '/', 'https://www.reddit.com/r/coffee');
     await api.track(trackingCode, '/', 'https://t.co/abc');
     await api.track(trackingCode, '/', 'https://kaffebloggen.example/basta/');
@@ -227,19 +228,26 @@ test.describe('Breakdown cards and toolbar', () => {
     const row = (name: string) => rows.filter({ has: page.getByText(name, { exact: true }) });
     const mark = (name: string) => row(name).locator('.rank-icon');
 
+    // google.com and google.se are one source (#169).
     await expect(rows).toHaveCount(4);
-    await expect(row('google.com')).toHaveAttribute('title', 'https://www.google.com/');
-    await expect(mark('google.com')).toHaveClass(/fa-google/);
+    await expect(row('Google')).toContainText('2');
+    await expect(mark('Google')).toHaveClass(/fa-google/);
     // "t.co" is a substring of "reddit.com", which is how Reddit got a bird.
-    await expect(mark('reddit.com/r/coffee')).toHaveClass(/fa-reddit/);
-    await expect(mark('reddit.com/r/coffee')).not.toHaveClass(/fa-twitter/);
-    await expect(mark('t.co/abc')).toHaveClass(/fa-twitter/);
+    await expect(mark('reddit.com')).toHaveClass(/fa-reddit/);
+    await expect(mark('reddit.com')).not.toHaveClass(/fa-twitter/);
+    await expect(mark('t.co')).toHaveClass(/fa-twitter/);
     // No mark of its own: the neutral one, not somebody else's.
-    await expect(mark('kaffebloggen.example/basta')).toHaveClass(/fa-globe/);
+    await expect(mark('kaffebloggen.example')).toHaveClass(/fa-globe/);
 
-    await row('google.com').click();
-    await expect(page).toHaveURL(/referrer=https%3A%2F%2Fwww\.google\.com%2F/);
-    await expect(page.locator('[data-dimension-chip="referrer"]')).toContainText('google.com');
+    // A source, a level down: its own addresses, each filtering by itself.
+    await row('Google').click();
+    await expect(page).toHaveURL(/source=google/);
+    await expect(page.locator('[data-dimension-chip="source"]')).toContainText('google');
+    await expect(rows).toHaveCount(2);
+    await expect(row('google.com')).toHaveAttribute('title', 'https://www.google.com/');
+    await row('google.se').click();
+    await expect(page).toHaveURL(/referrer=https%3A%2F%2Fwww\.google\.se%2F/);
+    await expect(page.locator('[data-dimension-chip="referrer"]')).toContainText('google.se');
     await expect(page.locator('[data-dimension-chip="referrer"]')).not.toContainText('https://');
   });
 
