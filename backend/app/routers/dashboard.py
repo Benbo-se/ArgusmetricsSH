@@ -1122,6 +1122,27 @@ async def website_team(
     })
 
 
+def live_minutes(counts):
+    """The live card's minute bars (#206) as SVG geometry: one bar per
+    minute on a 300 by 48 canvas, scaled to the busiest minute. Attributes
+    and not inline styles, which the CSP refuses. None when every minute
+    was empty, so the card says so in words instead of drawing nothing."""
+    total = sum(counts)
+    if not total:
+        return None
+    top = max(counts)
+    step = 300 / len(counts)
+    bars = []
+    for i, n in enumerate(counts):
+        height = round(46 * n / top, 1) if n else 0
+        bars.append({
+            "x": round(i * step + 1, 1), "width": round(step - 2, 1),
+            "y": round(48 - max(height, 1), 1), "height": max(height, 1),
+            "empty": n == 0, "count": n, "ago": len(counts) - 1 - i,
+        })
+    return {"bars": bars, "total": total, "minutes": len(counts)}
+
+
 @router.get("/dashboard/website/{website_id}/live-list", response_class=HTMLResponse)
 async def live_visitors_list(
     request: Request,
@@ -1156,6 +1177,7 @@ async def live_visitors_list(
 
         return templates.TemplateResponse(request, "dashboard/_live_list.html", {
             "visitors": visitors,
+            "minutes": live_minutes(realtime_stats.get('per_minute') or []),
         })
 
     except Exception as e:

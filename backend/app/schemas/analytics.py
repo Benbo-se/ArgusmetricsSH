@@ -570,6 +570,11 @@ class RealtimeStatsResponse(BaseModel):
         description="List of recent visitor activity",
         max_length=50
     )
+    per_minute: List[int] = Field(
+        default_factory=list,
+        description="Pageviews in each of the last 30 minutes, oldest first, the current minute last",
+        max_length=30
+    )
 
     class Config:
         json_schema_extra = {

@@ -806,6 +806,23 @@ class AnalyticsQueryService:
                 }
             }
 
+    #: How far back the live card's minute bars reach (#206).
+    LIVE_MINUTES = 30
+
+    def _pageviews_per_minute(self, website_id: int, now: datetime) -> List[int]:
+        """Pageviews in each of the last LIVE_MINUTES minutes, oldest first,
+        the current minute last and still filling."""
+        this_minute = now.replace(second=0, microsecond=0)
+        first = this_minute - timedelta(minutes=self.LIVE_MINUTES - 1)
+        minute = func.date_trunc('minute', Pageview.timestamp)
+        rows = self.db.query(minute, func.count(Pageview.id)).filter(
+            Pageview.website_id == website_id,
+            Pageview.timestamp >= first,
+            counted(website_id),
+        ).group_by(minute).all()
+        counts = {as_utc(m).replace(second=0, microsecond=0): n for m, n in rows}
+        return [counts.get(first + timedelta(minutes=i), 0) for i in range(self.LIVE_MINUTES)]
+
     def get_realtime_stats(
         self,
         website_id: int
@@ -863,7 +880,8 @@ class AnalyticsQueryService:
             stats = {
                 "current_visitors": current_visitors or 0,
                 "recent_pageviews": recent_pageviews or 0,
-                "live_visitors": live_visitors
+                "live_visitors": live_visitors,
+                "per_minute": self._pageviews_per_minute(website_id, now),
             }
 
             logger.debug(
