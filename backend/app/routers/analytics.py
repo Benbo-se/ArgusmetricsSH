@@ -707,7 +707,7 @@ def query_stats(
         None, description="Comma separated: visitors, pageviews, visits, bounce_rate, "
                           "visit_duration, views_per_visit. Default visitors,pageviews."),
     dimension: Optional[str] = Query(
-        None, description="One of date, hour, page, referrer, country, device, browser, os, "
+        None, description="One of date, hour, page, referrer, source, country, device, browser, os, "
                           "language, hostname, utm_source, utm_medium, utm_campaign, utm_content, utm_term"),
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,

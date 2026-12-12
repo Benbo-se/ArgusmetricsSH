@@ -151,7 +151,7 @@
             <div class="breakdown-body">
                 <div role="tabpanel" x-show="isTabActive" data-card="sources" data-tab="referrer">
                     {% if stats.top_referrers and stats.top_referrers|length > 0 %}
-                    {{ referrer_list(stats.top_referrers, stats.total_pageviews, clickable=false) }}
+                    {{ referrer_list(stats.top_sources or stats.top_referrers, stats.total_pageviews, clickable=false) }}
                     {% else %}
                     <p class="rank-empty">No referrer data yet</p>
                     {% endif %}

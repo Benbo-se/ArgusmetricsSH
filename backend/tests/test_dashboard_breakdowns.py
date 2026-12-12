@@ -196,7 +196,7 @@ class TestTheSharedPage:
 
         # Named as on the owner's page, and without the emoji it used to have.
         assert "Sweden" in body
-        assert '"referrer": "https://www.google.com/"' in body, "the referrer island is gone"
+        assert '"source": "google"' in body, "the sources island is gone (#169: a row per source)"
         assert 'x-data="plainRow"' in body
         for emoji in "👀🔍📘🐦💼⚙➡📱📧💰🤖🔗🌐🦊🧭ⓔ":
             assert emoji not in body, f"{emoji} is back on the shared page"

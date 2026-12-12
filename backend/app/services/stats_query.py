@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from app.models.pageview import Pageview
 from app.services.analytics_query_service import VISIT_TIMEOUT_SECONDS
 from app.services.filters import PAGE_PATH, FilterSet, counted
+from app.services.traffic_sources import source_sql
 from app.utils.date_helpers import sql_local_day, sql_local_hour
 
 #: The metrics there are. The first two are counts of pageviews; the rest are
@@ -57,6 +58,7 @@ DIMENSIONS: Dict[str, Dimension] = {d.name: d for d in (
     Dimension("hour", lambda tz: sql_local_hour(Pageview.timestamp, tz), lambda v: v.isoformat()),
     Dimension("page", lambda tz: PAGE_PATH),
     Dimension("referrer", lambda tz: Pageview.referrer),
+    Dimension("source", lambda tz: source_sql(Pageview.referrer)),
     Dimension("country", lambda tz: Pageview.country),
     Dimension("device", lambda tz: Pageview.device_type),
     Dimension("browser", lambda tz: Pageview.browser),

@@ -17,7 +17,7 @@ from app.models.website import Website
 from app.models.pageview import Pageview
 from app.services.filters import counted
 from app.config import settings
-from app.services.traffic_sources import own_referrer_regex
+from app.services.traffic_sources import own_referrer_regex, source_sql
 from app.services import email_layout
 
 logger = logging.getLogger(__name__)
@@ -146,8 +146,11 @@ class EmailReportsService:
         # Get top referrers
         own_domain = self.db.query(Website.domain).filter(Website.id == website_id).scalar()
         own_regex = own_referrer_regex(own_domain)
+        # A row per source, as on the dashboard (#169): google.se and
+        # google.com are one, and so are two pages of one site.
+        source = source_sql(Pageview.referrer)
         top_referrers = self.db.query(
-            Pageview.referrer,
+            source.label('referrer'),
             func.count(Pageview.id).label('views')
         ).filter(
             Pageview.website_id == website_id,
@@ -155,8 +158,9 @@ class EmailReportsService:
             Pageview.timestamp >= start_date,
             Pageview.referrer.isnot(None),
             Pageview.referrer != '',
+            source.isnot(None),
             *([Pageview.referrer.op('!~*')(own_regex)] if own_regex else [])
-        ).group_by(Pageview.referrer).order_by(func.count(Pageview.id).desc()).limit(10).all()
+        ).group_by(source).order_by(func.count(Pageview.id).desc()).limit(10).all()
 
         # Get top countries
         top_countries = self.db.query(
@@ -384,7 +388,11 @@ class EmailReportsService:
 
     @staticmethod
     def _source_name(referrer: str) -> str:
-        """A referrer as a person would say it: the address without the scheme."""
+        """A source as a person would say it: Google, or the host. An address
+        from before sources (#169) loses its scheme."""
+        brands = {"google": "Google", "yahoo": "Yahoo", "yandex": "Yandex"}
+        if str(referrer) in brands:
+            return brands[str(referrer)]
         name = str(referrer).split("://", 1)[-1].rstrip("/")
         return name[4:] if name.startswith("www.") else name
 

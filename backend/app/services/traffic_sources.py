@@ -172,3 +172,34 @@ def classify_channel(
     if medium in SOCIAL_MEDIUMS:
         return SOCIAL
     return DIRECT
+
+
+def source_of(referrer: Optional[str]) -> Optional[str]:
+    """The source a referrer is listed under (#169): its host without www,
+    and Google, Yahoo and Yandex by brand whatever the country domain, so
+    google.se and google.com are one row. None when it is not a web address.
+    The SQL twin is source_sql."""
+    host = host_of(referrer)
+    if not host:
+        return None
+    for brand, pattern in zip(SEARCH_BRANDS_ANY_TLD, _BRAND_PATTERNS):
+        if pattern.match(host):
+            return brand
+    return host
+
+
+def source_sql(column):
+    """source_of in SQL, for grouping and filtering on the stored referrer.
+
+    The host after an http(s) scheme or none, lower case, without www or a
+    port; a brand for the any-TLD search engines; NULL for anything else."""
+    from sqlalchemy import case, func
+
+    host = func.substring(
+        func.lower(column), r"^(?:https?://)?(?:www\.)?([a-z0-9.-]+\.[a-z0-9-]+)(?::[0-9]+)?(?:[/?#]|$)"
+    )
+    brands = [
+        (host.op("~")(r"^(.+\.)?" + brand + r"\.(co\.|com\.)?[a-z]{2,3}$"), brand)
+        for brand in SEARCH_BRANDS_ANY_TLD
+    ]
+    return case(*brands, else_=host)
