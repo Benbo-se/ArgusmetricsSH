@@ -31,7 +31,7 @@ router = APIRouter(prefix="/block-rules", tags=["block-rules"])
 
 
 @router.get("", response_model=List[BlockRuleResponse])
-async def list_block_rules(
+def list_block_rules(
     website_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -42,7 +42,7 @@ async def list_block_rules(
 
 
 @router.post("", response_model=BlockRuleResponse, status_code=status.HTTP_201_CREATED)
-async def create_block_rule(
+def create_block_rule(
     body: BlockRuleCreate,
     website_id: int,
     current_user: User = Depends(get_current_user),
@@ -74,7 +74,7 @@ async def create_block_rule(
 
 
 @router.delete("/{rule_id}")
-async def delete_block_rule(
+def delete_block_rule(
     rule_id: int,
     website_id: int,
     current_user: User = Depends(get_current_user),

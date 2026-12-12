@@ -53,7 +53,7 @@ def _own_annotation(db: Session, annotation_id: int, website_id: int) -> Annotat
 
 
 @router.get("", response_model=List[AnnotationResponse])
-async def list_annotations(
+def list_annotations(
     website_id: int,
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
@@ -70,7 +70,7 @@ async def list_annotations(
 
 
 @router.post("", response_model=AnnotationResponse, status_code=status.HTTP_201_CREATED)
-async def create_annotation(
+def create_annotation(
     body: AnnotationWrite,
     website_id: int,
     current_user: User = Depends(get_current_user),
@@ -94,7 +94,7 @@ async def create_annotation(
 
 
 @router.put("/{annotation_id}", response_model=AnnotationResponse)
-async def update_annotation(
+def update_annotation(
     annotation_id: int,
     body: AnnotationWrite,
     website_id: int,
@@ -113,7 +113,7 @@ async def update_annotation(
 
 
 @router.delete("/{annotation_id}")
-async def delete_annotation(
+def delete_annotation(
     annotation_id: int,
     website_id: int,
     current_user: User = Depends(get_current_user),

@@ -29,6 +29,7 @@ Unlike the browser endpoints this one says what happened to each event and
 why. The caller is the website's own server, holding the website's own
 token, so there is no crawler to keep guessing.
 """
+from starlette.concurrency import run_in_threadpool
 import logging
 import secrets
 from typing import Optional, Tuple
@@ -128,7 +129,7 @@ async def _record(
 
     if event.type == "pageview":
         analytics_service = AnalyticsService(db)
-        success, message = analytics_service.record_pageview(
+        success, message = await run_in_threadpool(analytics_service.record_pageview,
             tracking_code=tracking_code,
             path=event.path,
             referrer=event.referrer,
@@ -164,7 +165,7 @@ async def _record(
 
     if event.type == "event":
         analytics_service = AnalyticsService(db)
-        success, message = analytics_service.record_custom_event(
+        success, message = await run_in_threadpool(analytics_service.record_custom_event,
             tracking_code=tracking_code,
             event_name=event.name,
             properties=event.properties,
@@ -175,7 +176,7 @@ async def _record(
         if not success:
             return REFUSED, message
 
-        converted, _ = analytics_service.record_goal_conversion(
+        converted, _ = await run_in_threadpool(analytics_service.record_goal_conversion,
             tracking_code=tracking_code,
             event_name=event.name,
             ip_address=ip,
@@ -192,7 +193,7 @@ async def _record(
         return RECORDED, "Recorded custom event"
 
     shop = event.as_ecommerce()
-    success, message, _ = EcommerceService(db).record_ecommerce_event(
+    success, message, _ = await run_in_threadpool(EcommerceService(db).record_ecommerce_event,
         tracking_code=tracking_code,
         event_type=shop.event_type,
         event_name=shop.event_name or shop.event_type,

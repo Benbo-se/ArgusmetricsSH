@@ -90,6 +90,12 @@ class Settings(BaseSettings):
     DB_POOL_SIZE: int = Field(default=5, description="Database connection pool size")
     DB_MAX_OVERFLOW: int = Field(default=10, description="Database max overflow connections")
     DB_POOL_PRE_PING: bool = Field(default=True, description="Enable connection health checks")
+    # The longest one statement from a request may run, in milliseconds (#187).
+    # A query without a ceiling holds a connection and a thread for as long
+    # as it likes. Scheduled jobs get DB_JOB_STATEMENT_TIMEOUT_MS instead.
+    # 0 switches the ceiling off.
+    DB_STATEMENT_TIMEOUT_MS: int = Field(default=30_000, ge=0, description="Statement timeout for requests, ms")
+    DB_JOB_STATEMENT_TIMEOUT_MS: int = Field(default=600_000, ge=0, description="Statement timeout for scheduled jobs, ms")
     DB_ECHO: bool = Field(default=False, description="Enable SQLAlchemy query logging")
 
     # CORS. There is deliberately no origin setting: the tracking endpoints
@@ -334,6 +340,7 @@ OPERATOR_SETTINGS = frozenset({
     # Integrations
     "MCP_ENABLED",
     "DB_POOL_SIZE", "DB_MAX_OVERFLOW",
+    "DB_STATEMENT_TIMEOUT_MS", "DB_JOB_STATEMENT_TIMEOUT_MS",
 })
 
 #: Settings nobody deploying this should touch, listed rather than merely left

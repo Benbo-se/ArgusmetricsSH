@@ -346,14 +346,14 @@ def get_current_user_optional(
 
 
 @router.get("/", response_class=RedirectResponse)
-async def root():
+def root():
     """In production nginx serves the marketing site at /; a bare backend
     instance sends visitors to the login page instead."""
     return RedirectResponse(url="/login", status_code=302)
 
 
 @router.post("/logout", response_class=RedirectResponse)
-async def logout(request: Request, db: Session = Depends(get_db)):
+def logout(request: Request, db: Session = Depends(get_db)):
     """Log out user: delete session, clear cookie, redirect to login.
 
     POST-only: a GET with side effects is CSRF-able even with SameSite=Lax
@@ -370,13 +370,13 @@ async def logout(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/logout", response_class=RedirectResponse)
-async def logout_get():
+def logout_get():
     """Legacy GET /logout: no side effects (see POST above); just go to login."""
     return RedirectResponse(url="/login", status_code=302)
 
 
 @router.get("/login", response_class=HTMLResponse)
-async def login_page(request: Request):
+def login_page(request: Request):
     """Render login page."""
     return templates.TemplateResponse(request, "auth/login.html", {
         "current_user": None
@@ -424,7 +424,7 @@ def _render_admin(request: Request, current_user: User, db: Session, **extra):
 
 
 @router.get("/dashboard/admin", response_class=HTMLResponse)
-async def admin_page(
+def admin_page(
     request: Request,
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
@@ -435,7 +435,7 @@ async def admin_page(
 
 
 @router.post("/dashboard/admin/invites", response_class=HTMLResponse)
-async def admin_invite(
+def admin_invite(
     request: Request,
     email: str = Form(...),
     current_user: User = Depends(require_admin),
@@ -452,7 +452,7 @@ async def admin_invite(
 
 
 @router.post("/dashboard/admin/waitlist/invite", response_class=HTMLResponse)
-async def admin_invite_from_waitlist(
+def admin_invite_from_waitlist(
     request: Request,
     email: str = Form(...),
     current_user: User = Depends(require_admin),
@@ -496,7 +496,7 @@ def _send_invite(db: Session, current_user: User, email: str) -> dict:
 
 
 @router.post("/dashboard/admin/invites/revoke", response_class=RedirectResponse)
-async def admin_revoke_invite(
+def admin_revoke_invite(
     invitation_id: int = Form(...),
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
@@ -508,7 +508,7 @@ async def admin_revoke_invite(
 
 
 @router.get("/join/{token}", response_class=HTMLResponse)
-async def join_page(request: Request, token: str, db: Session = Depends(get_db)):
+def join_page(request: Request, token: str, db: Session = Depends(get_db)):
     """Where an account invitation lands: choose a password, and you are in."""
     from app.services import account_invites
 
@@ -520,7 +520,7 @@ async def join_page(request: Request, token: str, db: Session = Depends(get_db))
 
 
 @router.post("/dashboard/admin/waitlist/remove", response_class=RedirectResponse)
-async def admin_remove_from_waitlist(
+def admin_remove_from_waitlist(
     request: Request,
     email: str = Form(...),
     current_user: User = Depends(require_admin),
@@ -544,7 +544,7 @@ async def admin_remove_from_waitlist(
 
 
 @router.get("/signup", response_class=HTMLResponse)
-async def signup_page(request: Request):
+def signup_page(request: Request):
     """Render signup page with plan selection.
 
     When registration is closed this used to redirect to /login, which is why
@@ -563,7 +563,7 @@ async def signup_page(request: Request):
 
 
 @router.get("/reset", response_class=HTMLResponse)
-async def reset_page(request: Request, token: str):
+def reset_page(request: Request, token: str):
     """Render the set-new-password page (link from the reset email). The token
     is validated when the form posts to /api/v1/auth/set-password."""
     return templates.TemplateResponse(request, "auth/reset.html", {
@@ -573,7 +573,7 @@ async def reset_page(request: Request, token: str):
 
 
 @router.get("/verify", response_class=HTMLResponse)
-async def verify_page(
+def verify_page(
     request: Request,
     token: Optional[str] = None,
     email: Optional[str] = None,
@@ -641,7 +641,7 @@ async def verify_page(
 
 
 @router.get("/accept-invite", response_class=HTMLResponse)
-async def accept_invite_page(
+def accept_invite_page(
     request: Request,
     token: str,
     db: Session = Depends(get_db)
@@ -732,7 +732,7 @@ async def accept_invite_page(
 
 
 @router.get("/dashboard", response_class=HTMLResponse)
-async def dashboard_index(
+def dashboard_index(
     request: Request,
     current_user: User = Depends(get_current_user),
     website_service: WebsiteService = Depends(get_website_service),
@@ -762,7 +762,7 @@ async def dashboard_index(
 
 
 @router.get("/dashboard/cross-domain", response_class=HTMLResponse)
-async def cross_domain_dashboard(
+def cross_domain_dashboard(
     request: Request,
     current_user: User = Depends(get_current_user),
     website_service: WebsiteService = Depends(get_website_service)
@@ -791,7 +791,7 @@ async def cross_domain_dashboard(
 
 
 @router.get("/dashboard/website/{website_id}", response_class=HTMLResponse)
-async def website_dashboard(
+def website_dashboard(
     request: Request,
     website_id: int,
     range: Optional[str] = "7d",
@@ -921,7 +921,7 @@ async def website_dashboard(
 
 
 @router.get("/dashboard/website/{website_id}/stats", response_class=HTMLResponse)
-async def website_stats_partial(
+def website_stats_partial(
     request: Request,
     website_id: int,
     range: Optional[str] = "7d",
@@ -964,7 +964,7 @@ async def website_stats_partial(
 
 
 @router.get("/dashboard/website/{website_id}/stats-basic", response_class=HTMLResponse)
-async def website_stats_basic_partial(
+def website_stats_basic_partial(
     request: Request,
     website_id: int,
     range: Optional[str] = "7d",
@@ -1019,7 +1019,7 @@ async def website_stats_basic_partial(
 
 
 @router.get("/dashboard/website/{website_id}/live", response_class=HTMLResponse)
-async def website_live_partial(
+def website_live_partial(
     request: Request,
     website_id: int,
     current_user: User = Depends(get_current_user),
@@ -1046,7 +1046,7 @@ async def website_live_partial(
 
 
 @router.get("/dashboard/website/{website_id}/settings", response_class=HTMLResponse)
-async def website_settings(
+def website_settings(
     request: Request,
     website_id: int,
     current_user: User = Depends(get_current_user),
@@ -1101,7 +1101,7 @@ async def website_settings(
 
 
 @router.get("/dashboard/website/{website_id}/team", response_class=HTMLResponse)
-async def website_team(
+def website_team(
     request: Request,
     website_id: int,
     current_user: User = Depends(get_current_user),
@@ -1149,7 +1149,7 @@ def live_minutes(counts):
 
 
 @router.get("/dashboard/website/{website_id}/live-list", response_class=HTMLResponse)
-async def live_visitors_list(
+def live_visitors_list(
     request: Request,
     website_id: int,
     current_user: User = Depends(get_current_user),
@@ -1192,7 +1192,7 @@ async def live_visitors_list(
 
 @router.get("/dashboard/website/{website_id}/goals", response_class=HTMLResponse)
 
-async def website_goals(
+def website_goals(
     request: Request,
     website_id: int,
     range: Optional[str] = "30d",
@@ -1297,7 +1297,7 @@ async def website_goals(
 
 
 @router.get("/dashboard/website/{website_id}/campaigns", response_class=HTMLResponse)
-async def website_campaigns(
+def website_campaigns(
     request: Request,
     website_id: int,
     range: Optional[str] = "30d",
@@ -1389,7 +1389,7 @@ async def website_campaigns(
 
 
 @router.get("/dashboard/website/{website_id}/report/{dimension}")
-async def website_report(
+def website_report(
     request: Request,
     website_id: int,
     dimension: str,
@@ -1520,7 +1520,7 @@ async def website_report(
 
 
 @router.get("/dashboard/website/{website_id}/funnels", response_class=HTMLResponse)
-async def website_funnels(
+def website_funnels(
     request: Request,
     website_id: int,
     current_user: User = Depends(get_current_user),
@@ -1562,7 +1562,7 @@ async def website_funnels(
 
 
 @router.get("/dashboard/website/{website_id}/events/{event_name}", response_class=HTMLResponse)
-async def website_event_details(
+def website_event_details(
     request: Request,
     website_id: int,
     event_name: str,
@@ -1606,7 +1606,7 @@ async def website_event_details(
 
 
 @router.get("/dashboard/website/{website_id}/debug", response_class=HTMLResponse)
-async def website_debug_console(
+def website_debug_console(
     request: Request,
     website_id: int,
     current_user: User = Depends(get_current_user),
@@ -1630,7 +1630,7 @@ async def website_debug_console(
 
 
 @router.get("/public/{share_token}", response_class=HTMLResponse)
-async def public_dashboard(
+def public_dashboard(
     request: Request,
     share_token: str,
     range: Optional[str] = "7d",
@@ -1740,7 +1740,7 @@ async def public_dashboard(
 
 
 @router.get("/public/{share_token}/pulse.json")
-async def public_pulse(
+def public_pulse(
     request: Request,
     share_token: str,
     analytics_service: AnalyticsService = Depends(get_analytics_service),
@@ -1810,7 +1810,7 @@ async def public_pulse(
 
 
 @router.post("/public/{share_token}", response_class=HTMLResponse)
-async def public_dashboard_verify(
+def public_dashboard_verify(
     request: Request,
     share_token: str,
     password: str = Form(...),
@@ -1887,7 +1887,7 @@ async def public_dashboard_verify(
 
 
 @router.get("/dashboard/website/{website_id}/revenue", response_class=HTMLResponse)
-async def website_revenue_dashboard(
+def website_revenue_dashboard(
     request: Request,
     website_id: int,
     range: Optional[str] = "30d",
@@ -1982,7 +1982,7 @@ async def website_revenue_dashboard(
 
 
 @router.get("/dashboard/website/{website_id}/export-csv")
-async def export_csv(
+def export_csv(
     request: Request,
     website_id: int,
     range: str = "7d",

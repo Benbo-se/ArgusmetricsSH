@@ -42,7 +42,7 @@ class WaitlistResponse(BaseModel):
 
 @router.post("", response_model=WaitlistResponse, status_code=status.HTTP_200_OK)
 @router.post("/", response_model=WaitlistResponse, status_code=status.HTTP_200_OK)
-async def join_waitlist(
+def join_waitlist(
     body: WaitlistRequest,
     request: Request,
     db: Session = Depends(get_db),

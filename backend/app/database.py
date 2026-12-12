@@ -11,6 +11,7 @@ from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.pool import NullPool, QueuePool
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import settings
 
@@ -31,6 +32,13 @@ if not settings.DEBUG:
         "pool_pre_ping": settings.DB_POOL_PRE_PING,  # Verify connections before using
         "pool_recycle": 3600,  # Recycle connections after 1 hour
     })
+
+# Every connection starts with the request ceiling (#187); a job raises it
+# for its own transactions in _apply_rls_context.
+if settings.DB_STATEMENT_TIMEOUT_MS:
+    engine_kwargs["connect_args"] = {
+        "options": f"-c statement_timeout={int(settings.DB_STATEMENT_TIMEOUT_MS)}"
+    }
 
 engine = create_engine(
     settings.sqlalchemy_database_uri,
@@ -118,6 +126,14 @@ def _apply_rls_context(connection, values: dict) -> None:
         ),
         values,
     )
+    # A scheduled job reads a day or a week of every website in one go, and
+    # the request ceiling would cut it off. Local to the transaction, like
+    # the context itself.
+    if values.get("context") == "job":
+        connection.execute(
+            text("SELECT set_config('statement_timeout', :ms, true)"),
+            {"ms": str(int(settings.DB_JOB_STATEMENT_TIMEOUT_MS))},
+        )
 
 
 @event.listens_for(SessionLocal, "after_begin")
@@ -200,6 +216,12 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     except SQLAlchemyError as e:
         logger.error(f"Database error: {e}")
+        db.rollback()
+        raise
+    except StarletteHTTPException:
+        # An answer, not a failure: a 404 or a 401 from the handler. Plain
+        # def handlers (#187) hand it to this generator on its way out, and
+        # it is no business of the database log.
         db.rollback()
         raise
     except Exception as e:

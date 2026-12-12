@@ -407,7 +407,7 @@ def _job_health(db) -> Dict[str, Any]:
 
 
 @app.get("/metrics", include_in_schema=False)
-async def metrics(request: Request, db: Session = Depends(get_db)):
+def metrics(request: Request, db: Session = Depends(get_db)):
     """Numbers for a monitoring system, in Prometheus exposition format.
 
     Refuses unless METRICS_TOKEN is set, rather than defaulting to open and
@@ -446,7 +446,7 @@ async def metrics(request: Request, db: Session = Depends(get_db)):
 
 
 @app.get("/health", tags=["Health"])
-async def health_check(db: Session = Depends(get_db)) -> Dict[str, Any]:
+def health_check(db: Session = Depends(get_db)) -> Dict[str, Any]:
     """
     Health check endpoint for monitoring and load balancers.
 
@@ -483,7 +483,7 @@ async def health_check(db: Session = Depends(get_db)) -> Dict[str, Any]:
 
 # Robots.txt endpoint
 @app.get("/robots.txt", tags=["SEO"])
-async def robots_txt():
+def robots_txt():
     """
     Serve robots.txt for search engine crawlers.
     Blocks private sections and points to sitemap.
@@ -504,7 +504,7 @@ Disallow: /ws
 
 # Sitemap.xml endpoint
 @app.get("/sitemap.xml", tags=["SEO"])
-async def sitemap_xml():
+def sitemap_xml():
     """
     Serve sitemap.xml for search engines.
     Includes all public pages.
@@ -650,7 +650,7 @@ app.include_router(
 from fastapi.responses import FileResponse
 
 @app.get("/favicon.ico", include_in_schema=False)
-async def favicon():
+def favicon():
     """Serve favicon.ico from static directory."""
     import os
     favicon_path = os.path.join(os.path.dirname(__file__), "static", "favicon.ico")
