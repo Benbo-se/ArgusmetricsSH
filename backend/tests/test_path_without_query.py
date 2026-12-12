@@ -14,7 +14,8 @@ from sqlalchemy import text
 from app.services.filters import FilterSet
 
 from app.database import set_rls_context
-from app.models.funnel import Funnel, FunnelEvent
+from app.models.funnel import Funnel
+from app.services.funnel_stats import funnel_stats
 from app.services.analytics_query_service import AnalyticsQueryService
 from app.services.analytics_recording_service import AnalyticsRecordingService
 
@@ -82,7 +83,10 @@ class TestReadersGroupOnThePath:
         assert stored == "/pricing?fbclid=abc"
 
 
-class TestFunnelWritePath:
+class TestFunnelsComparePagesByPath:
+    """A funnel is counted from the pageviews (#209), as pages: a campaign
+    landing on /pricing?fbclid=abc has reached the /pricing step."""
+
     @pytest.fixture
     def funnel(self, db, website):
         funnel = Funnel(
@@ -94,21 +98,20 @@ class TestFunnelWritePath:
         db.commit()
         return funnel
 
-    def reached(self, db, funnel):
-        return sorted(
-            (e.visitor_id, e.step_number)
-            for e in db.query(FunnelEvent).filter(FunnelEvent.funnel_id == funnel.id)
-        )
-
-    def test_a_campaign_landing_reaches_the_step(self, db, funnel):
-        # The recording is a SECURITY DEFINER function that only writes for a
-        # tracking context scoped to the funnel's website, as in production.
-        set_rls_context(db, "tracking", website_id=funnel.website_id)
-        AnalyticsRecordingService(db)._record_funnel_steps(
-            funnel.website_id, "/pricing?fbclid=abc", "v1"
+    def land(self, db, website, path, visitor="v1"):
+        db.execute(
+            text("INSERT INTO pageviews (website_id, path, visitor_hash, timestamp) "
+                 "VALUES (:w, :p, :v, now() - interval '1 hour')"),
+            {"w": website["id"], "p": path, "v": visitor},
         )
         db.commit()
-        assert self.reached(db, funnel) == [("v1", 1)]
+
+    def entered(self, db, funnel):
+        return funnel_stats(db, funnel)["total_visitors"]
+
+    def test_a_campaign_landing_reaches_the_step(self, db, website, funnel):
+        self.land(db, website, "/pricing?fbclid=abc")
+        assert self.entered(db, funnel) == 1
 
     def test_a_step_defined_with_a_query_still_matches_by_path(self, db, website):
         funnel = Funnel(
@@ -117,17 +120,9 @@ class TestFunnelWritePath:
         )
         db.add(funnel)
         db.commit()
-        set_rls_context(db, "tracking", website_id=website["id"])
-        AnalyticsRecordingService(db)._record_funnel_steps(
-            website["id"], "/pricing?y=2", "v1"
-        )
-        db.commit()
-        assert self.reached(db, funnel) == [("v1", 1)]
+        self.land(db, website, "/pricing?y=2")
+        assert self.entered(db, funnel) == 1
 
-    def test_a_different_page_does_not(self, db, funnel):
-        set_rls_context(db, "tracking", website_id=funnel.website_id)
-        AnalyticsRecordingService(db)._record_funnel_steps(
-            funnel.website_id, "/pricing-old?fbclid=abc", "v1"
-        )
-        db.commit()
-        assert self.reached(db, funnel) == []
+    def test_a_different_page_does_not(self, db, website, funnel):
+        self.land(db, website, "/pricing-old?fbclid=abc")
+        assert self.entered(db, funnel) == 0

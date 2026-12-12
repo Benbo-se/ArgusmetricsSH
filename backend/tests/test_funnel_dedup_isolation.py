@@ -121,14 +121,17 @@ def _as_tracking(session, website_id):
 
 
 def _record_via_service(unprivileged_engine, site, visitor, path):
-    """The real recording path, in a fresh tracking-context transaction."""
-    from app.services.analytics_recording_service import AnalyticsRecordingService
-
+    """The function, in a fresh tracking-context transaction. Nothing calls
+    it since funnels are counted when read (#209); it stays tested until the
+    function and its table are dropped."""
+    step = {"/one": 1, "/two": 2}[path]
     session = sessionmaker(bind=unprivileged_engine)()
     try:
         _as_tracking(session, site["website_id"])
-        AnalyticsRecordingService(session)._record_funnel_steps(
-            site["website_id"], path, visitor
+        session.execute(
+            text("SELECT argus_record_funnel_step(:f, :v, :n, :name, :p, :done)"),
+            {"f": site["funnel_id"], "v": visitor, "n": step, "name": f"Step {step}",
+             "p": path, "done": step == 2},
         )
         session.commit()
     finally:

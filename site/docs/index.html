@@ -114,6 +114,9 @@
                         <a href="#goals" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
                             Conversion Goals
                         </a>
+                        <a href="#funnels" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
+                            Funnels
+                        </a>
                         <a href="#campaign-tracking" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
                             Campaign & Ad Tracking
                         </a>
@@ -936,6 +939,21 @@ export default function Document() {
                         </div>
                     </section>
 
+                    <!-- Funnels -->
+                    <section id="funnels" class="mb-12">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Funnels</h2>
+                        <p class="text-gray-700 mb-4">
+                            A funnel is a row of steps, and shows how many visitors got through each one. Make one on the Funnels page, with two to ten steps.
+                        </p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li><strong>A step is a page or an event.</strong> A page is compared without its query string, and <code>*</code> stands for anything: <code>/pricing</code>, <code>/blog/*</code>, <code>/order/*/done</code>. An event is a custom event by its name, such as <code>signup</code>.</li>
+                            <li><strong>Each step counts the visitors who reached it and every step before it,</strong> so a later step never holds more people than an earlier one. Somebody who lands on the checkout from a search result has not been through the cart.</li>
+                            <li><strong>In this order</strong> asks for more: a step counts only when it was reached after the step before it. Without it, reaching every step, in any order, is enough.</li>
+                            <li><strong>It is counted when you look,</strong> from the pageviews and events the site has already recorded. A funnel made today shows the past month straight away, and changing nothing is needed for it to keep counting.</li>
+                            <li>The card compares the finish rate with the period before. A visitor is the daily hash, so a funnel is walked within a day. Hosting traffic is left out, and the dashboard's filters apply to the API.</li>
+                        </ul>
+                    </section>
+
                     <!-- Campaign & Ad Tracking -->
                     <section id="campaign-tracking" class="mb-12">
                         <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Campaign & Ad Tracking</h2>
@@ -1147,7 +1165,7 @@ export default function Document() {
 
                         <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Turning It Off for a Website</h3>
                         <p class="text-gray-700 mb-4">
-                            If your real audience reaches you through such a network, an owner or admin can turn the exclusion off under the website's Settings, in the section Traffic From Hosting Providers. The reports then include the labelled pageviews, the earlier ones as well, and it can be turned back on. Events and funnel steps that were not recorded while it was on do not come back.
+                            If your real audience reaches you through such a network, an owner or admin can turn the exclusion off under the website's Settings, in the section Traffic From Hosting Providers. The reports then include the labelled pageviews, the earlier ones as well, and it can be turned back on. Events that were not recorded while it was on do not come back; funnels are counted from the pageviews, so they follow.
                         </p>
                         <p class="text-gray-700 mb-4">
                             The same applies if you send events from your own backend, as in the server-side ecommerce example below: a backend usually runs at a hosting provider, so those events are left out unless the exclusion is off for that website.

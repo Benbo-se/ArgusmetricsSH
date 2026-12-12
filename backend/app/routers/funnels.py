@@ -72,8 +72,10 @@ def create_funnel(
     website = db.query(Website).filter(Website.id == website_id).first()
 
     # Convert steps to JSON format
+    # A page step keeps "path" and an event step "event", nothing else.
     steps_json = [
-        {"step": step.step, "name": step.name, "path": step.path}
+        {"step": step.step, "name": step.name,
+         **({"event": step.event} if step.event else {"path": step.path})}
         for step in funnel_data.steps
     ]
 
@@ -82,6 +84,7 @@ def create_funnel(
         website_id=website_id,
         name=funnel_data.name,
         steps=steps_json,
+        ordered=funnel_data.ordered,
         is_active=True
     )
 

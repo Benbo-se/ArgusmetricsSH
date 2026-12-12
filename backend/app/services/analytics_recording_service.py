@@ -19,7 +19,6 @@ from app.models.pageview import Pageview
 from app.models.website import Website
 from app.models.user import User
 from app.models.custom_event import CustomEvent
-from app.models.funnel import Funnel
 from app.utils.security import generate_visitor_hash
 from app.services.website_lookup import resolve_tracking_code
 from app.services.usage_service import LIMIT_MESSAGE, may_record
@@ -52,11 +51,6 @@ def sanitize_path(path: str) -> str:
     if not cleaned:
         return base
     return base + '?' + urlencode(cleaned, doseq=True)
-
-
-def pathname(path: str) -> str:
-    """The path without its query string, which is what a page is."""
-    return (path or "").partition("?")[0]
 
 
 def _is_routable(ip_address: str) -> bool:
@@ -463,10 +457,10 @@ class AnalyticsRecordingService:
             )
 
             self.db.add(pageview)
-            # A crawler walking /pricing then /signup is not a visitor moving
-            # through a funnel.
+            # A crawler reaching /thanks has not converted. Funnels are not
+            # written at all: they are counted from the pageviews when read
+            # (#209), and that count already leaves labelled rows out.
             if not self.last_pageview_kept_out:
-                self._record_funnel_steps(website.id, path, visitor_hash)
                 self._record_page_goals(website.id, path, visitor_hash)
             self.db.commit()
 
@@ -495,69 +489,6 @@ class AnalyticsRecordingService:
                 logger.info(f"Page goal reached: website_id={website_id}, goals={reached}")
         except Exception as e:
             logger.error(f"Error recording page goals: {e}", exc_info=True)
-
-    def _record_funnel_steps(self, website_id: int, path: str, visitor_hash: str) -> None:
-        """
-        Record funnel progress for a pageview.
-
-        Funnels are defined as a list of {step, name, path} entries; a visitor
-        reaching one of those paths counts as reaching that step. This is the
-        write side of the funnel feature — without it, funnel_events stays
-        empty and every funnel reports 0% forever (which is exactly what it
-        did before this existed).
-
-        Only one row is kept per (funnel, visitor, step): the stats query
-        counts distinct visitors, so repeat visits to the same step add
-        nothing but table bloat.
-
-        Runs inside the caller's transaction (committed with the pageview),
-        but never propagates: a funnel problem must not cost us the pageview.
-        """
-        try:
-            funnels = self.db.query(Funnel).filter(
-                Funnel.website_id == website_id,
-                Funnel.is_active == True
-            ).all()
-
-            # Compared as pathnames: a visitor who lands on /pricing?fbclid=abc
-            # has reached the /pricing step. Events recorded before this
-            # compared the whole string stay as they are; a landing that was
-            # missed then is not recoverable from funnel_events.
-            page = pathname(path)
-            for funnel in funnels:
-                steps = funnel.steps or []
-                for step in steps:
-                    if pathname(step.get("path")) != page:
-                        continue
-
-                    step_number = step.get("step")
-                    # Insert-if-absent in the database. The tracking context
-                    # may not read funnel_events, so checking from here found
-                    # nothing and every visit added a row.
-                    recorded = self.db.execute(
-                        text(
-                            "SELECT argus_record_funnel_step("
-                            ":f, :v, :n, :name, :p, :done)"
-                        ),
-                        {
-                            "f": funnel.id,
-                            "v": visitor_hash,
-                            "n": step_number,
-                            "name": step.get("name") or f"Step {step_number}",
-                            "p": page,
-                            # Last step reached = this visitor completed the funnel.
-                            "done": step_number == max(
-                                (s.get("step") or 0) for s in steps
-                            ),
-                        },
-                    ).scalar()
-                    if recorded:
-                        logger.info(
-                            f"Funnel step recorded: funnel_id={funnel.id}, "
-                            f"step={step_number}, path={path}"
-                        )
-        except Exception as e:
-            logger.error(f"Error recording funnel steps: {e}", exc_info=True)
 
     def record_custom_event(
         self,

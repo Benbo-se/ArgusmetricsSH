@@ -1551,3 +1551,12 @@ code, pre, kbd, .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono
     .export-form { grid-template-columns: 1fr 1fr; }
     .export-form label:first-child, .export-buttons { grid-column: 1 / -1; }
 }
+
+/* A funnel step is a page or an event (#209): a two-way switch over the field. */
+.funnel-kind { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 999px; overflow: hidden; }
+.funnel-kind button { padding: .05rem .55rem; font-size: .6875rem; font-weight: 600; color: var(--text-muted); background: transparent; }
+.funnel-kind button.is-on { background: var(--brand-500); color: var(--on-brand); }
+/* The finish rate the period before, under this period's. */
+.funnel-before { margin-top: .15rem; color: var(--text-muted); }
+.funnel-before.is-up { color: var(--brand-700); }
+.funnel-before.is-down { color: #b45309; }

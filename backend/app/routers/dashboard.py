@@ -1547,6 +1547,7 @@ def website_funnels(
             "id": funnel.id,
             "name": funnel.name,
             "steps": funnel.steps,
+            "ordered": bool(funnel.ordered),
             "created_at": funnel.created_at.isoformat() if funnel.created_at else None
         }
         for funnel in funnels

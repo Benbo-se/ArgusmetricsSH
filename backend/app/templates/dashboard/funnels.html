@@ -52,12 +52,13 @@
                         <div class="flex items-start justify-between gap-4 mb-5">
                             <div class="min-w-0">
                                 <h3 class="text-lg font-semibold text-gray-900 truncate" x-text="name"></h3>
-                                <p class="text-sm text-gray-500"><span x-text="stepCount"></span> steps · added <span x-text="createdAt"></span></p>
+                                <p class="text-sm text-gray-500"><span x-text="stepCount"></span> steps<span x-show="isOrdered"> · in order</span> · added <span x-text="createdAt"></span></p>
                             </div>
                             <div class="flex items-start gap-3 flex-shrink-0">
                                 <div class="text-right">
                                     <p class="text-3xl font-bold text-gray-900 tabular-nums" x-text="conversionRate"></p>
                                     <p class="text-xs text-gray-500">of <span x-text="totalVisitors"></span> who entered finished</p>
+                                    <p x-show="hasPrevious" class="funnel-before text-xs" :class="previousClass" x-text="previousLabel" data-funnel-previous></p>
                                 </div>
                                 <button @click="confirmDelete" aria-label="Delete" title="Delete"
                                         class="goal-action is-danger p-1.5 rounded-md text-gray-400">
@@ -131,7 +132,7 @@
                             <h3 class="text-lg font-medium text-gray-900 mb-4">Create New Funnel</h3>
 
                             <!-- Error Message -->
-                            <div x-show="hasError" class="mb-4 p-3 bg-red-50 border border-red-200 rounded-md">
+                            <div x-show="hasError" class="mb-4 p-3 bg-red-50 border border-red-200 rounded-md" data-funnel-error>
                                 <p class="text-sm text-red-800" x-text="error"></p>
                             </div>
 
@@ -176,7 +177,7 @@
                                                 </button>
                                             </div>
 
-                                            <div class="grid grid-cols-2 gap-3">
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                 <div>
                                                     <label class="block text-xs text-gray-600 mb-1">Step Name</label>
                                                     <input type="text"
@@ -186,18 +187,38 @@
                                                            class="block w-full px-2 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500">
                                                 </div>
                                                 <div>
-                                                    <label class="block text-xs text-gray-600 mb-1">URL Path</label>
+                                                    <div class="flex items-center justify-between mb-1">
+                                                        <label class="block text-xs text-gray-600" x-text="targetLabel"></label>
+                                                        <span class="funnel-kind" role="group" aria-label="What the step is">
+                                                            <button type="button" @click="choosePage" :class="pageClass" :aria-pressed="pagePressed" data-step-page>Page</button>
+                                                            <button type="button" @click="chooseEvent" :class="eventClass" :aria-pressed="eventPressed" data-step-event>Event</button>
+                                                        </span>
+                                                    </div>
                                                     <input type="text"
+                                                           x-show="isPage"
                                                            x-model="stepPath"
-                                                           required
-                                                           placeholder="/pricing"
+                                                           :required="isPage"
+                                                           placeholder="/pricing or /blog/*"
+                                                           data-step-path
+                                                           class="block w-full px-2 py-1.5 text-sm border border-gray-300 rounded-md font-mono focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                                                    <input type="text"
+                                                           x-show="isEvent"
+                                                           x-model="stepEvent"
+                                                           :required="isEvent"
+                                                           placeholder="signup"
+                                                           data-step-event-name
                                                            class="block w-full px-2 py-1.5 text-sm border border-gray-300 rounded-md font-mono focus:outline-none focus:ring-blue-500 focus:border-blue-500">
                                                 </div>
                                             </div>
                                         </div>
                                     </template>
                                 </div>
-                                <p class="mt-2 text-xs text-gray-500">Define the sequential steps users take through your funnel. Minimum 2 steps required.</p>
+                                <p class="mt-2 text-xs text-gray-500">A step is a page, where * stands for anything, or a custom event. Two to ten steps. The funnel is counted from what the site has already recorded, so it shows the past as soon as it is made.</p>
+                                <label class="mt-3 flex items-start gap-2 text-sm text-gray-800">
+                                    <input type="checkbox" x-model="formOrdered" data-funnel-ordered class="h-4 w-4 mt-0.5 rounded border-gray-300">
+                                    <span><span class="font-medium">In this order</span>
+                                        <span class="block text-xs text-gray-500">A step counts only when it was reached after the step before it. Without this, reaching every step in any order is enough.</span></span>
+                                </label>
                             </div>
                         </div>
 
