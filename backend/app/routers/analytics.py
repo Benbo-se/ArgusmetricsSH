@@ -871,6 +871,7 @@ async def create_goal(
         value=goal_data.value,
         currency=goal_data.currency,
         event_properties=goal_data.event_properties,
+        daily_target=goal_data.daily_target,
     )
 
     if not goal:
@@ -1211,6 +1212,11 @@ async def update_goal(
     if "value" in goal_data.model_fields_set:
         goal.value = goal_data.value
         goal.currency = goal_data.currency
+    # The same for the target. A new target may be reached today already,
+    # so it is reported afresh.
+    if "daily_target" in goal_data.model_fields_set and goal_data.daily_target != goal.daily_target:
+        goal.daily_target = goal_data.daily_target
+        goal.target_alerted_on = None
 
     db.commit()
     db.refresh(goal)
@@ -1530,6 +1536,7 @@ async def update_alert_settings(
         settings_data.spike_threshold,
         settings_data.email_enabled,
         drop_enabled=settings_data.drop_enabled,
+        goal_quiet_enabled=settings_data.goal_quiet_enabled,
         webhook_url=settings_data.webhook_url,
         change_webhook=settings_data.webhook_url is not None,
     )

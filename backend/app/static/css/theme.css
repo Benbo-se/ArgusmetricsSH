@@ -1426,6 +1426,25 @@ code, pre, kbd, .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono
 .goal-foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* The value and its currency on one line, the currency narrow. */
 .goal-value-fields { display: grid; grid-template-columns: 1fr 5.5rem; gap: .5rem; }
+/* A daily target (#217): the number, then what it counts. */
+.goal-target-field { display: grid; grid-template-columns: 8rem auto; align-items: center; gap: .6rem; }
+/* On the card, under the sparkline: that an alert is set, and at what. */
+.goal-target {
+    margin-top: .6rem;
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    font-size: .75rem;
+    color: var(--text-muted);
+}
+.goal-target::before {
+    content: '';
+    width: .45rem;
+    height: .45rem;
+    border-radius: 50%;
+    background: var(--brand-500);
+    flex: none;
+}
 
 /* A goal counts an event or a page (#208). On the card, the word before the
    name of the thing; in the form, the choice between the two. */

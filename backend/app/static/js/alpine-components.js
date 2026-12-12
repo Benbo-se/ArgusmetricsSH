@@ -398,6 +398,8 @@ document.addEventListener('alpine:init', () => {
         //: What one conversion is worth, as typed: a string, empty for none.
         value: '',
         currency: '',
+        //: Conversions in a day to be told about, as typed; empty for none.
+        dailyTarget: '',
         //: The currency the form starts with: the one the site's goals use,
         //: or the one it sells in. From data-value-currency.
         defaultCurrency: '',
@@ -413,6 +415,7 @@ document.addEventListener('alpine:init', () => {
         get formProperties() { return modelFor(this, 'propertyLines') },
         get formValue() { return modelFor(this, 'value') },
         get formCurrency() { return modelFor(this, 'currency') },
+        get formDailyTarget() { return modelFor(this, 'dailyTarget') },
         get hasValueTyped() { return String(this.value ?? '').trim() !== '' },
         get isEventKind() { return this.kind === 'event' },
         get isPageKind() { return this.kind === 'page' },
@@ -468,6 +471,7 @@ document.addEventListener('alpine:init', () => {
             this.propertyLines = ''
             this.value = ''
             this.currency = this.defaultCurrency
+            this.dailyTarget = ''
             this.editingGoal = null
             this.error = null
         },
@@ -525,6 +529,7 @@ document.addEventListener('alpine:init', () => {
                 .join('\n')
             this.value = goal.value === null || goal.value === undefined ? '' : String(goal.value)
             this.currency = goal.value_currency || this.defaultCurrency
+            this.dailyTarget = goal.daily_target ? String(goal.daily_target) : ''
             // Editing an existing goal: its event name is already the
             // customer's, and renaming the goal must not silently change the
             // name their site is sending.
@@ -631,6 +636,9 @@ document.addEventListener('alpine:init', () => {
             const typed = String(this.value ?? '').trim().replace(',', '.')
             body.value = typed === '' ? null : Number(typed)
             body.currency = typed === '' ? null : String(this.currency || '').trim().toUpperCase()
+            // The same for the target: emptying the field removes it.
+            const target = String(this.dailyTarget ?? '').trim()
+            body.daily_target = target === '' ? null : Number(target)
 
             try {
                 const editing = this.editingGoal
@@ -667,6 +675,7 @@ document.addEventListener('alpine:init', () => {
                     event_properties: data.event_properties,
                     value: data.value,
                     value_currency: data.currency,
+                    daily_target: data.daily_target,
                 }
                 if (editing) {
                     const index = this.goals.findIndex((g) => g.id === editing.id)
@@ -811,6 +820,10 @@ document.addEventListener('alpine:init', () => {
         // Conversions times the value set on the goal, live conversions
         // included: the count beside it goes up, and so does this.
         get hasWorth() { return this.goal.value !== null && this.goal.value !== undefined },
+        get hasTarget() { return !!this.goal.daily_target },
+        get rowTarget() {
+            return `Tells you at ${Number(this.goal.daily_target).toLocaleString('en-US')} a day`
+        },
         get rowWorth() {
             const count = (this.goal.conversions || 0) + this.live
             return `${goalMoney(count * this.goal.value)} ${this.goal.value_currency || ''}`.trim()
@@ -2100,6 +2113,7 @@ document.addEventListener('alpine:init', () => {
         websiteId: '',
 
         dropOn: true,
+        goalQuietOn: true,
         webhookUrl: '',
         testing: false,
         testResult: '',
@@ -2108,6 +2122,7 @@ document.addEventListener('alpine:init', () => {
         get enabled() { return modelFor(this, 'alertsOn') },
         get threshold() { return modelFor(this, 'spikeThreshold') },
         get dropEnabled() { return modelFor(this, 'dropOn') },
+        get goalQuietEnabled() { return modelFor(this, 'goalQuietOn') },
         get webhook() { return modelFor(this, 'webhookUrl') },
         saving: false,
         showSuccess: false,
@@ -2118,6 +2133,7 @@ document.addEventListener('alpine:init', () => {
             this.alertsOn = this.$el.dataset.enabled === 'true'
             this.spikeThreshold = Number(this.$el.dataset.threshold || 2.0)
             this.dropOn = this.$el.dataset.drop !== 'false'
+            this.goalQuietOn = this.$el.dataset.goalQuiet !== 'false'
             this.webhookUrl = this.$el.dataset.webhook || ''
         },
 
@@ -2191,6 +2207,7 @@ document.addEventListener('alpine:init', () => {
                             spike_threshold: parseFloat(this.spikeThreshold),
                             email_enabled: this.alertsOn,
                             drop_enabled: this.dropOn,
+                            goal_quiet_enabled: this.goalQuietOn,
                             webhook_url: this.webhookUrl.trim(),
                         }),
                     }

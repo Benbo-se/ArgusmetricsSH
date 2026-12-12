@@ -33,6 +33,9 @@ class AlertSettings(Base):
     # reported (#217). Its cooldown is its own.
     drop_enabled = Column(Boolean, nullable=False, default=True, server_default=text("true"))
     last_drop_alerted_at = Column(DateTime(timezone=True), nullable=True)
+    # Whether a goal that converts every day and has gone a whole day
+    # without is reported (#217). Each goal keeps its own cooldown.
+    goal_quiet_enabled = Column(Boolean, nullable=False, default=True, server_default=text("true"))
     # Where alerts are also posted as JSON, when the owner gave an address.
     webhook_url = Column(String(500), nullable=True)
 

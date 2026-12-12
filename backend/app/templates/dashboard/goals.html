@@ -131,6 +131,8 @@
                             <b x-text="rowWorth"></b> <span x-text="rowEach"></span>
                         </p>
 
+                        <p x-show="hasTarget" class="goal-target" data-goal-target x-text="rowTarget"></p>
+
                         <p x-show="hasRevenue" class="goal-revenue" data-goal-revenue
                            title="Orders in the period by the visitors who reached this goal, net of refunds. A visitor who reached two goals is in both.">
                             <b x-text="rowRevenue"></b> <span x-text="rowOrders"></span>
@@ -304,6 +306,23 @@
                                            class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 font-mono uppercase">
                                 </div>
                                 <p class="mt-1 text-xs text-gray-500">What one lead, booking or signup is worth to you. The card then shows conversions times this. Applies to the whole history, and can be changed any time.</p>
+                            </div>
+
+                            <!-- Daily target: an alert when it is reached. -->
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium text-gray-700 mb-2" for="goal-target">
+                                    Tell me when it reaches <span class="text-xs font-normal text-gray-500">optional</span>
+                                </label>
+                                <div class="goal-target-field">
+                                    <input type="number" id="goal-target"
+                                           x-model="formDailyTarget"
+                                           min="1" step="1" inputmode="numeric"
+                                           placeholder="e.g., 50"
+                                           data-goal-target-input
+                                           class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 tabular-nums">
+                                    <span class="text-sm text-gray-600">conversions in a day</span>
+                                </div>
+                                <p class="mt-1 text-xs text-gray-500">Once a day, by mail to the site's owner and to the alert webhook if there is one. Checked every hour, and a day is a day in the site's time zone.</p>
                             </div>
                         </div>
 
