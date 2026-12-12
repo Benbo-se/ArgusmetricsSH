@@ -1537,3 +1537,17 @@ code, pre, kbd, .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono
     margin-top: .35rem; font-size: .75rem; color: var(--text-muted); }
 .live-minutes figcaption .mid { text-align: center; }
 .live-minutes figcaption b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+/* The raw export form (#226): what, from, to, and the two formats. */
+.export-form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: .75rem; align-items: end; }
+.export-form label span { display: block; margin-bottom: .3rem; font-size: .875rem; font-weight: 500; color: var(--text-secondary); }
+.export-form select, .export-form input { width: 100%; padding: .5rem .75rem; font-size: .875rem;
+    border: 1px solid var(--border-strong); border-radius: .375rem; background: var(--surface-card); color: inherit; }
+.export-buttons { display: flex; gap: .5rem; }
+.export-buttons button { padding: .55rem .9rem; font-size: .875rem; font-weight: 600; border-radius: .375rem;
+    border: 1px solid var(--border-strong); background: transparent; color: inherit; white-space: nowrap; }
+.export-buttons button[data-export-csv] { background: var(--brand-500); border-color: var(--brand-500); color: var(--on-brand); }
+@media (max-width: 640px) {
+    .export-form { grid-template-columns: 1fr 1fr; }
+    .export-form label:first-child, .export-buttons { grid-column: 1 / -1; }
+}

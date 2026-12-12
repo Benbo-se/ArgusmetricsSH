@@ -1513,9 +1513,12 @@ argus.trackEcommerce('purchase', {
 GET /api/v1/analytics/realtime/{website_id}
 GET /api/v1/analytics/goals/{website_id}?start_date=&amp;end_date=
 GET /api/v1/funnels/{funnel_id}/stats?days=30
-GET /api/v1/analytics/export/{website_id}/csv
-GET /api/v1/analytics/export/{website_id}/json</code></pre>
+GET /api/v1/analytics/export/{website_id}/csv?kind=pageviews
+GET /api/v1/analytics/export/{website_id}/json?kind=pageviews</code></pre>
                         </div>
+                        <p class="text-gray-700 mb-4">
+                            The export is every row in the period, newest first, with no limit, written as it is read so a year of a busy site does not have to fit in memory anywhere. <code>kind</code> is <code>pageviews</code> (the default), <code>events</code>, <code>conversions</code> or <code>ecommerce</code>. Pageviews keep the columns they always had, in the same order. The CSV carries a shortened daily visitor hash and the JSON none; there is nothing else about a visitor to carry. The same files are under Settings, Your Data.
+                        </p>
                         <p class="text-gray-700 mb-4">
                             <code>realtime</code> answers with the visitors of the last five minutes, the latest pageviews, and <code>per_minute</code>: pageviews in each of the last 30 minutes, oldest first and the current minute last. It is the series the dashboard draws above its live visitors.
                         </p>
