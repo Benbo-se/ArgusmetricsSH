@@ -48,6 +48,10 @@ from app.services.visitor_dimensions import UNKNOWN
 PAGE_PATH = func.split_part(Pageview.path, "?", 1)
 
 
+#: The label a pageview from a hosting provider's network carries (#103).
+HOSTING_LABEL = "datacenter"
+
+
 def counted(website_id):
     """The condition every number about visitors starts from (#103).
 
@@ -78,7 +82,12 @@ def counted(website_id):
         .where(Website.id == website_id)
         .scalar_subquery()
     )
-    return or_(Pageview.traffic_class.is_(None), excluded.is_(False))
+    # Only the hosting label follows the setting. A row a blocking rule
+    # labelled (traffic_class 'rule:<id>', #221) is out whatever it says.
+    return or_(
+        Pageview.traffic_class.is_(None),
+        and_(Pageview.traffic_class == HOSTING_LABEL, excluded.is_(False)),
+    )
 
 
 def left_out(website_id):
@@ -94,7 +103,7 @@ def left_out(website_id):
         .where(Website.id == website_id)
         .scalar_subquery()
     )
-    return and_(Pageview.traffic_class.isnot(None), excluded.isnot(False))
+    return and_(Pageview.traffic_class == HOSTING_LABEL, excluded.isnot(False))
 
 
 #: The operators, with the suffix each adds to the dimension's name in a query

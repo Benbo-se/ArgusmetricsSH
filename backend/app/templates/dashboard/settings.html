@@ -857,7 +857,7 @@ export default function Custom404() {
                     <div class="flex items-center gap-3 text-sm">
                         <button type="button" x-show="isNotAsking" @click="ask"
                                 class="text-gray-500 hover:text-red-700">Delete</button>
-                        <span x-show="isAsking" class="text-gray-700">That traffic is counted again from now on.</span>
+                        <span x-show="isAsking" class="text-gray-700" x-text="deleteWarning"></span>
                         <button type="button" x-show="isAsking" @click="confirmDelete"
                                 class="font-medium text-red-700 hover:text-red-900">Delete it</button>
                         <button type="button" x-show="isAsking" @click="keep"
@@ -896,6 +896,12 @@ export default function Custom404() {
 
             <p class="text-sm text-gray-600" x-text="kindHelp" data-block-help></p>
 
+            <label x-show="canApplyToHistory" class="flex items-start gap-2 text-sm text-gray-800">
+                <input type="checkbox" x-model="chosenHistory" data-block-history class="h-4 w-4 mt-0.5 rounded border-gray-300">
+                <span><span class="font-medium">Also leave out what is already stored</span>
+                    <span class="block text-gray-600">The matching pageviews from before are labelled and left out of every number. Nothing is deleted: removing the rule counts them again.</span></span>
+            </label>
+
             <p class="text-sm text-gray-600" x-show="canUseOwnAddress">
                 You are at <span class="block-value" x-text="ownAddress"></span> right now.
                 <button type="button" @click="useOwnAddress" class="text-blue-600 hover:underline" data-block-own>Use it</button>
@@ -908,9 +914,9 @@ export default function Custom404() {
 
         <p class="text-sm text-gray-500 mt-4">
             <svg class="ico" aria-hidden="true"><use href="{{ static_url('img/icons.svg') }}#i-info"></use></svg>
-            A rule acts on what arrives after it is made. What was counted before
-            stays, and what a rule turned away cannot be brought back by deleting
-            it. The address in a rule is the one you typed: visitors' addresses
+            A rule acts on what arrives after it is made, and on what is already
+            stored when you tick the box. What a rule turned away cannot be brought
+            back by deleting it: it was never stored. The address in a rule is the one you typed: visitors' addresses
             are still never stored.
             <a href="/docs/#blocking" class="text-blue-600 hover:underline">How rules match</a>.
         </p>

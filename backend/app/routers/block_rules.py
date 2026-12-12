@@ -16,7 +16,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.database import get_db
+from app.database import get_db, set_rls_context
 from app.models.block_rule import BlockRule
 from app.models.user import User
 from app.models.website_member import MemberRole
@@ -51,6 +51,11 @@ def create_block_rule(
     """Add a rule. It acts on what arrives from now on."""
     require_website_role_or_404(db, current_user.email, website_id, MemberRole.ADMIN)
 
+    if body.apply_to_history and body.kind not in block_rules.HISTORY_KINDS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="An address is never stored, so there is nothing earlier to leave out",
+        )
     if block_rules.find(db, website_id, body.kind, body.value):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -69,6 +74,15 @@ def create_block_rule(
     db.add(rule)
     db.commit()
     db.refresh(rule)
+
+    # The rows already stored (#221), labelled and not deleted. The caller's
+    # role on this website is checked above; changing pageviews takes the job
+    # context, which also gives the statement the job's longer ceiling.
+    if body.apply_to_history:
+        set_rls_context(db, context="job")
+        rule.history_labelled = block_rules.label_history(db, rule)
+        db.commit()
+        db.refresh(rule)
     logger.info(f"Block rule created: id={rule.id}, website_id={website_id}, kind={rule.kind}")
     return block_rules.as_dict(rule)
 
@@ -81,7 +95,7 @@ def delete_block_rule(
     db: Session = Depends(get_db),
 ):
     """Remove a rule. What it turned away while it stood is not brought back:
-    it was never stored."""
+    it was never stored. What it labelled of the earlier rows counts again."""
     require_website_role_or_404(db, current_user.email, website_id, MemberRole.ADMIN)
     # Filtered on the website the caller was just checked against, so the id
     # of somebody else's rule finds nothing whatever the policies say.
@@ -90,6 +104,11 @@ def delete_block_rule(
     ).first()
     if not rule:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rule not found")
+    # What the rule labelled counts again: the label comes off before the
+    # rule goes, in the same transaction.
+    if rule.history_labelled:
+        set_rls_context(db, context="job")
+        block_rules.unlabel_history(db, rule)
     db.delete(rule)
     db.commit()
     logger.info(f"Block rule deleted: id={rule_id}, website_id={website_id}")

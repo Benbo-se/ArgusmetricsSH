@@ -32,6 +32,9 @@ class BlockRule(Base):
     value = Column(String(500), nullable=False)
     hits = Column(BigInteger, nullable=False, default=0, server_default=text("0"))
     last_hit_at = Column(DateTime(timezone=True), nullable=True)
+    # Earlier pageviews this rule labelled when it was made (#221), and so
+    # left out of the statistics until it is deleted.
+    history_labelled = Column(BigInteger, nullable=False, default=0, server_default=text("0"))
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     __table_args__ = (

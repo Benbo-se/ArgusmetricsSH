@@ -12,6 +12,9 @@ class BlockRuleCreate(BaseModel):
 
     kind: str = Field(..., description="ip, country, path, referrer or hostname")
     value: str = Field(..., max_length=500, description="What the rule matches")
+    apply_to_history: bool = Field(
+        False, description="Also leave out the matching pageviews already stored. "
+                           "Not for an address, which is never stored. Undone by deleting the rule.")
 
     @model_validator(mode="after")
     def _normalised(self):
@@ -27,5 +30,6 @@ class BlockRuleResponse(BaseModel):
     #: The value as the page shows it: a country with its name.
     label: str
     hits: int
+    history_labelled: int = 0
     last_hit_at: Optional[datetime] = None
     created_at: Optional[datetime] = None

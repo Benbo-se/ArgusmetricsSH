@@ -75,3 +75,39 @@ test('a rule made on the settings page turns traffic away until it is deleted',
 
     expect(await visit(request, trackingCode, '/admin/users')).toBe('Pageview recorded');
   });
+
+test('a page rule can leave out the pageviews already stored, and deleting it gives them back',
+  async ({ page, request }) => {
+    const { sessionToken, websiteId, trackingCode } = await createUserWithWebsite(request);
+    await visit(request, trackingCode, '/staging/home');
+    await visit(request, trackingCode, '/pricing');
+
+    await page.goto('/login');
+    await page.evaluate((t) => { document.cookie = `session_token=${t}; path=/`; }, sessionToken);
+    await page.goto(`/dashboard/website/${websiteId}/settings`);
+    const section = page.locator('#blocking');
+
+    // An address is never stored: there is no box to tick.
+    await expect(section.locator('[data-block-history]')).toBeHidden();
+    await section.locator('#block-kind').selectOption('path');
+    await expect(section.locator('[data-block-history]')).toBeVisible();
+
+    await section.locator('#block-value').fill('/staging/*');
+    await section.locator('[data-block-history]').check();
+    await section.getByRole('button', { name: 'Add rule' }).click();
+
+    const row = section.locator('[data-block-rule]');
+    await expect(row).toHaveCount(1);
+    await expect(row.locator('[data-block-activity]')).toContainText('1 earlier pageviews left out');
+
+    const pageviews = async () => (await (await page.request.get(
+      `/api/v1/analytics/query/${websiteId}?start_date=2020-01-01&end_date=2099-01-01&metrics=pageviews`,
+    )).json()).results[0].pageviews;
+    expect(await pageviews()).toBe(1);
+
+    await row.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(row).toContainText('the earlier pageviews it left out count again');
+    await row.getByRole('button', { name: 'Delete it' }).click();
+    await expect(section.locator('[data-block-rule]')).toHaveCount(0);
+    expect(await pageviews()).toBe(2);
+  });

@@ -44,7 +44,8 @@ WEEK = timedelta(days=7)
 # own row, joined so that a website whose row cannot be read gives NULL and
 # its labelled rows stay out. A card that showed crawlers as an upturn is
 # what #103 was opened for.
-COUNTED = "(p.traffic_class IS NULL OR s.exclude_datacenter IS FALSE)"
+COUNTED = ("(p.traffic_class IS NULL"
+           " OR (p.traffic_class = 'datacenter' AND s.exclude_datacenter IS FALSE))")
 
 # The sparkline's box, in SVG user units. The template scales it to the card.
 SPARK_W, SPARK_H = 140, 36
