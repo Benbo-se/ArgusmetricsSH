@@ -1560,3 +1560,29 @@ code, pre, kbd, .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono
 .funnel-before { margin-top: .15rem; color: var(--text-muted); }
 .funnel-before.is-up { color: var(--brand-700); }
 .funnel-before.is-down { color: #b45309; }
+
+/* Page speed (#228): four tiles, coloured by their rating, and the pages. */
+.vitals-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; padding-bottom: 1.25rem; }
+.vitals-tile { border: 1px solid var(--border-subtle); border-radius: .5rem; padding: .75rem .9rem; border-top-width: 3px; }
+.vitals-tile.is-good { border-top-color: var(--ok); }
+.vitals-tile.is-needs-work { border-top-color: var(--warn); }
+.vitals-tile.is-poor { border-top-color: #c2410c; }
+.vitals-name { font-size: .75rem; color: var(--text-muted); font-weight: 600; }
+.vitals-name abbr { text-decoration: none; font-weight: 500; }
+.vitals-value { margin-top: .2rem; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.vitals-rating { font-size: .75rem; font-weight: 600; }
+.vitals-tile.is-good .vitals-rating { color: var(--ok); }
+.vitals-tile.is-needs-work .vitals-rating { color: var(--warn); }
+.vitals-tile.is-poor .vitals-rating { color: #c2410c; }
+.vitals-pages { padding-bottom: .25rem; }
+.vitals-page { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-top: 1px solid var(--border-subtle); font-size: .8125rem; }
+.vitals-path { font-family: 'JetBrains Mono', ui-monospace, monospace; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.vitals-trio { display: flex; gap: .9rem; flex: none; font-variant-numeric: tabular-nums; }
+.vitals-trio b { font-weight: 600; }
+.vitals-trio b.is-good { color: var(--ok); }
+.vitals-trio b.is-needs-work { color: var(--warn); }
+.vitals-trio b.is-poor { color: #c2410c; }
+@media (max-width: 640px) {
+    .vitals-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-bottom: 1rem; }
+    .vitals-trio { gap: .6rem; }
+}

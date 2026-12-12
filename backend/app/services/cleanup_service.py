@@ -477,6 +477,7 @@ class CleanupService:
                     ("ecommerce_transactions", "first_seen"),
                     ("goal_conversions", "timestamp"),
                     ("funnel_events", "timestamp"),
+                    ("web_vitals", "timestamp"),
                 ]:
                     total += self._purge_in_batches(table, ts_col, cutoff)
 

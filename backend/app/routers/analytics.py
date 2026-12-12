@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request, Header, 
 
 from app.services.usage_service import LIMIT_MESSAGE
 from app.services.analytics_recording_service import BLOCKED_MESSAGE
-from app.services import visitor_dimensions
+from app.services import block_rules, visitor_dimensions
 from app.services.filters import FilterSet, counted
 from app.utils.date_helpers import as_utc, parse_api_window, site_timezone
 from app.utils.csv_safe import SafeWriter
@@ -28,6 +28,7 @@ from app.services.alert_service import AlertService
 from app.schemas.analytics import (
     ScrollDepthRequest,
     EngagedRequest,
+    WebVitalsRequest,
     PageviewTrackRequest,
     PageviewTrackResponse,
     DashboardStatsResponse,
@@ -846,6 +847,46 @@ async def track_engaged(
         raise HTTPException(status_code=_failure_status(message), detail=message)
 
     return {"success": True, "message": message}
+
+
+@router.post("/track-vitals", status_code=status.HTTP_200_OK,
+             dependencies=[Depends(check_track_rate_limit), Depends(use_tracking_context)])
+def track_vitals(
+    request: Request,
+    body: WebVitalsRequest,
+    analytics_service: AnalyticsService = Depends(get_analytics_service),
+):
+    """One page load's Core Web Vitals, from the optional vitals script (#228).
+
+    Refused for the reasons a pageview is: Do Not Track, a bot, hosting
+    traffic, a website that is not active and verified, one of its own
+    rules. What is kept identifies nobody, so it is not counted against the
+    monthly limit.
+    """
+    from app.services import web_vitals
+    from app.services.website_lookup import resolve_tracking_code
+
+    db = analytics_service.db
+    client_ip = get_client_ip(request)
+    if dnt_requested(request):
+        return {"success": True, "message": "Tracking skipped (DNT)"}
+    if bot_reason(get_user_agent(request)) or hosting_reason(db, body.tracking_code, client_ip):
+        return {"success": True, "message": "Tracking skipped (Bot)"}
+
+    website = resolve_tracking_code(db, body.tracking_code)
+    if not website or not website.is_active or not website.is_verified:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid tracking code")
+    rule = block_rules.matching_rule(
+        website.block_rules, ip=client_ip, path=body.path,
+        hostname=visitor_dimensions.hostname_from_origin(request.headers.get("origin")),
+    )
+    if rule is not None:
+        return {"success": True, "message": BLOCKED_MESSAGE}
+
+    stored = web_vitals.record(
+        db, website.id, body.path, body.screen_width, body.lcp, body.inp, body.cls, body.ttfb,
+    )
+    return {"success": True, "message": "Recorded" if stored else "Nothing to record"}
 
 
 @router.post("/track-scroll", status_code=status.HTTP_200_OK,

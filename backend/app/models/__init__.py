@@ -29,6 +29,7 @@ from app.models.account_usage import AccountUsage
 from app.models.annotation import Annotation
 from app.models.block_rule import BlockRule
 from app.models.two_factor_recovery_code import TwoFactorRecoveryCode
+from app.models.web_vital import WebVital
 
 __all__ = [
     "User",
@@ -41,6 +42,7 @@ __all__ = [
     "Annotation",
     "BlockRule",
     "TwoFactorRecoveryCode",
+    "WebVital",
     "Session",
     "Website",
     "Pageview",

@@ -885,3 +885,48 @@ class TestBlockRules:
         assert conn.execute(
             text("SELECT hits FROM block_rules WHERE id = :i"), {"i": rule_id}
         ).scalar() == 1
+
+
+class TestWebVitals:
+    """Page speed (#228): the tracking context may add a row and not read
+    one, the team reads its own websites' rows and nobody else's."""
+
+    def _add(self, conn, website_id, path):
+        conn.execute(
+            text("INSERT INTO web_vitals (website_id, path, lcp_ms) VALUES (:w, :p, 1000)"),
+            {"w": website_id, "p": path},
+        )
+
+    def _paths(self, conn):
+        return {r[0] for r in conn.execute(text("SELECT path FROM web_vitals"))}
+
+    def test_the_table_is_policied_and_not_owned_by_this_role(self, engine):
+        with engine.connect() as conn:
+            owner, enabled = conn.execute(
+                text(
+                    "SELECT t.tableowner, c.relrowsecurity FROM pg_tables t "
+                    "JOIN pg_class c ON c.relname = t.tablename "
+                    "WHERE t.tablename = 'web_vitals'"
+                )
+            ).one()
+            role = conn.execute(text("SELECT current_user")).scalar()
+        assert enabled, "row-level security is not enabled on web_vitals"
+        assert owner != role, f"{role} owns web_vitals; policies do not apply to it"
+
+    def test_tracking_writes_and_cannot_read(self, tenants):
+        conn, made = tenants
+        _context(conn, "tracking")
+        self._add(conn, made["alice"]["website_id"], "/from-the-tracker")
+        assert self._paths(conn) == set(), "the tracking context reads page speed"
+
+    def test_rows_do_not_cross_tenants(self, tenants):
+        conn, made = tenants
+        _context(conn, "job")
+        self._add(conn, made["alice"]["website_id"], "/alice")
+        self._add(conn, made["bob"]["website_id"], "/bob")
+
+        _context(conn, "user", user_email=made["bob"]["email"])
+        assert self._paths(conn) == {"/bob"}
+
+        _context(conn, "user", user_email=made["alice"]["email"])
+        assert self._paths(conn) == {"/alice"}

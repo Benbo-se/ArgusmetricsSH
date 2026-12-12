@@ -781,6 +781,48 @@
         </section>
     </div>
 
+    {# Page speed (#228): only for a site that added vitals.min.js, and only
+       when something reported in the period. The 75th percentile of each
+       metric, rated against Google's thresholds. #}
+    {% if vitals %}
+    {% set vitals_names = {'lcp': ('Largest paint', 'LCP'), 'inp': ('Response to input', 'INP'),
+                           'cls': ('Layout shift', 'CLS'), 'ttfb': ('First byte', 'TTFB')} %}
+    {% set rating_words = {'good': 'Good', 'needs-work': 'Needs work', 'poor': 'Poor'} %}
+    {% macro vital_value(metric, value) -%}
+    {%- if value is none -%}–{%- elif metric == 'cls' -%}{{ '%.2f'|format(value) }}{%- elif value >= 1000 -%}{{ '%.1f'|format(value / 1000) }} s{%- else -%}{{ value }} ms{%- endif -%}
+    {%- endmacro %}
+    <section class="breakdown is-full bg-white rounded-lg shadow mb-6" aria-labelledby="card-vitals" data-vitals>
+        <div class="breakdown-head">
+            <h2 id="card-vitals" class="text-base font-semibold text-gray-900">Page speed</h2>
+            <span class="text-xs text-gray-500">75th percentile of {{ "{:,}".format(vitals.loads) }} page loads{% if filters %}, by device only{% endif %}</span>
+        </div>
+        <div class="vitals-tiles">
+            {% for metric in ['lcp', 'inp', 'cls', 'ttfb'] %}
+            <div class="vitals-tile is-{{ vitals[metric ~ '_rating'] or 'none' }}" data-vital="{{ metric }}">
+                <p class="vitals-name">{{ vitals_names[metric][0] }} <abbr>{{ vitals_names[metric][1] }}</abbr></p>
+                <p class="vitals-value">{{ vital_value(metric, vitals[metric]) }}</p>
+                {% if vitals[metric ~ '_rating'] %}<p class="vitals-rating">{{ rating_words[vitals[metric ~ '_rating']] }}</p>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% if vitals.pages|length > 1 %}
+        <div class="vitals-pages">
+            <div class="rank-head"><span>Page</span><span>LCP · INP · CLS</span></div>
+            {% for page in vitals.pages %}
+            <div class="vitals-page">
+                <span class="vitals-path">{{ page.path }}</span>
+                <span class="vitals-trio">
+                    <b class="is-{{ page.lcp_rating or 'none' }}">{{ vital_value('lcp', page.lcp) }}</b>
+                    <b class="is-{{ page.inp_rating or 'none' }}">{{ vital_value('inp', page.inp) }}</b>
+                    <b class="is-{{ page.cls_rating or 'none' }}">{{ vital_value('cls', page.cls) }}</b>
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
     {# Outbound links, file downloads, custom events and 404 errors: the
        four tables in _event_tables.html, each rendered only when it has rows. #}
     {{ tables.outbound_links_table(stats.outbound_links) }}

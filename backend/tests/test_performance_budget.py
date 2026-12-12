@@ -99,7 +99,9 @@ def busy_website(db, website):
 # I measured instead of guessing.
 #
 #   page        measured   budget
-#   /              28        35
+#   /              36        42    (28 when this was written; measured again on
+#                                   2026-12-12 after the cards added since, among
+#                                   them the minute bars, sources and page speed)
 #   /goals          2         6
 #   /funnels        2         6
 #   /revenue       11        16
@@ -111,7 +113,7 @@ def busy_website(db, website):
 # data. The main dashboard renders server-side and is where the work happens,
 # which is where a regression would show.
 BUDGETS = [
-    ("", 35),
+    ("", 42),
     ("/goals", 6),
     ("/funnels", 6),
     ("/revenue", 16),

@@ -523,6 +523,9 @@ jobs:
           npx terser src/tracker.js --config-file terser.config.json -o /tmp/tracker.check.js
           cmp /tmp/tracker.check.js ../../backend/app/static/tracker.min.js || { echo "backend/app/static/tracker.min.js ur synk med src — kör 'npm run build' i frontend/tracking-script"; exit 1; }
           cmp /tmp/tracker.check.js ../../site/static/tracker.min.js || { echo "site/static/tracker.min.js ur synk med src — kör 'npm run build'"; exit 1; }
+          npx terser src/vitals.js --config-file terser.config.json -o /tmp/vitals.check.js
+          cmp /tmp/vitals.check.js ../../backend/app/static/vitals.min.js || { echo "backend/app/static/vitals.min.js ur synk med src — kör 'npm run build'"; exit 1; }
+          cmp /tmp/vitals.check.js ../../site/static/vitals.min.js || { echo "site/static/vitals.min.js ur synk med src — kör 'npm run build'"; exit 1; }
       - name: Deployskriptet håller ihop image och konfiguration
         run: |
           # Deployskriptet kördes bara mot produktionen, så första gången en

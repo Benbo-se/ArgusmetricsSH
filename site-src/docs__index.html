@@ -36,6 +36,9 @@
                         <a href="#funnels" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
                             Funnels
                         </a>
+                        <a href="#page-speed" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
+                            Page Speed
+                        </a>
                         <a href="#campaign-tracking" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-md">
                             Campaign & Ad Tracking
                         </a>
@@ -872,6 +875,21 @@ export default function Document() {
                             <li><strong>In this order</strong> asks for more: a step counts only when it was reached after the step before it. Without it, reaching every step, in any order, is enough.</li>
                             <li><strong>It is counted when you look,</strong> from the pageviews and events the site has already recorded. A funnel made today shows the past month straight away, and changing nothing is needed for it to keep counting.</li>
                             <li>The card compares the finish rate with the period before. A visitor is the daily hash, so a funnel is walked within a day. Hosting traffic is left out, and the dashboard's filters apply to the API.</li>
+                        </ul>
+                    </section>
+
+                    <!-- Page speed -->
+                    <section id="page-speed" class="mb-12">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Page Speed</h2>
+                        <p class="text-gray-700 mb-4">
+                            The Core Web Vitals, measured in your visitors' own browsers. A script of its own, beside the tracker and never inside it, so a site that does not want it sends nothing extra and the tracker stays as small as it is. It is under a kilobyte gzipped.
+                        </p>
+                        <pre class="bg-gray-900 text-gray-100 rounded-lg p-4 text-sm overflow-x-auto mb-4"><code>&lt;script src="https://your-instance/static/vitals.min.js" data-tracking-code="YOUR_CODE" defer&gt;&lt;/script&gt;</code></pre>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li><strong>What it measures:</strong> Largest Contentful Paint, Interaction to Next Paint, Cumulative Layout Shift and Time to First Byte, once per page load, sent when the page is hidden or left.</li>
+                            <li><strong>What is stored:</strong> the page, a device type from the screen width, and the four numbers. No visitor hash, no cookie, nothing that ties one report to another or to a pageview. It is not counted against a monthly limit.</li>
+                            <li><strong>On the dashboard:</strong> a Page speed card with the 75th percentile of each, rated good, needs work or poor against Google's thresholds (LCP 2.5 s and 4 s, INP 200 and 500 ms, CLS 0.1 and 0.25, TTFB 0.8 and 1.8 s), and the pages with the most reports. It shows only when something reported in the period. Of the filters, only the device applies.</li>
+                            <li>Refused for the reasons a pageview is: Do Not Track, a bot, hosting traffic, a page or address your <a href="#blocking" class="text-blue-600 hover:underline">rules</a> leave out.</li>
                         </ul>
                     </section>
 
