@@ -59,6 +59,7 @@ READ_TOOLS = {
     "get_devices",
     "get_goals",
     "get_realtime",
+    "query",
 }
 
 #: The tools that take a website_id, which is every one that returns
@@ -76,6 +77,7 @@ HOLDS_DATA = {
     "get_devices": lambda s: s["devices"] == {"desktop": 2, "mobile": 1},
     "get_goals": lambda s: len(s["goals"]) == 1,
     "get_realtime": lambda s: s["recent_pageviews"] == 3,
+    "query": lambda s: s["results"] == [{"visitors": s["results"][0]["visitors"], "pageviews": 3}],
 }
 
 #: Both ways a client can open the conversation.

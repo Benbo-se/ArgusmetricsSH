@@ -426,6 +426,63 @@ async def get_realtime(website_id: Optional[int] = None) -> RealtimeStatsRespons
     )
 
 
+class QueryAnswer(BaseModel):
+    metrics: List[str]
+    dimension: Optional[str] = None
+    start_date: str
+    end_date: str
+    filters: List[Dict[str, str]]
+    total_rows: int
+    results: List[Dict[str, object]]
+
+
+async def query(
+    metrics: str = "visitors,pageviews",
+    dimension: Optional[str] = None,
+    filters: Optional[Dict[str, str]] = None,
+    website_id: Optional[int] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    order: Optional[str] = None,
+    limit: int = 50,
+) -> QueryAnswer:
+    """Ask your own question: metrics (visitors, pageviews, visits,
+    bounce_rate, visit_duration, views_per_visit, comma separated) cut by one
+    dimension (date, hour, page, referrer, country, device, browser, os,
+    language, hostname, utm_source, utm_medium, utm_campaign, utm_content,
+    utm_term), with filters written as on the dashboard, for example
+    {"country": "SE", "page__contains": "/blog"}. A visit belongs to the
+    dimension value of its first pageview. Dates are YYYY-MM-DD in the
+    website's time zone; without them the period is the last 30 days."""
+    from urllib.parse import urlencode
+
+    caller = _current_caller()
+    # Only the filters go in the query string the handler reads: the
+    # endpoint's own address never does (see _unfiltered).
+    request = Request({
+        "type": "http", "headers": [],
+        "query_string": urlencode(filters or {}).encode(),
+    })
+    answer = await _from_rest(
+        analytics.query_stats,
+        request=request,
+        website_id=caller.website_id if website_id is None else website_id,
+        metrics=metrics,
+        dimension=dimension,
+        start_date=start_date,
+        end_date=end_date,
+        order=order,
+        limit=max(1, min(limit, 1000)),
+        offset=0,
+        authorization=None,
+        x_api_token=None,
+        current_user=caller.user,
+        website_service=WebsiteService(caller.db),
+        db=caller.db,
+    )
+    return QueryAnswer(**{k: answer[k] for k in QueryAnswer.model_fields})
+
+
 #: Every tool there is. All of them read. Adding one that does not is a
 #: decision about what a pasted token may do, and test_mcp.py asks for it.
 TOOLS = (
@@ -437,6 +494,7 @@ TOOLS = (
     get_devices,
     get_goals,
     get_realtime,
+    query,
 )
 
 # What a client is told about each tool: it changes nothing, and it reaches
