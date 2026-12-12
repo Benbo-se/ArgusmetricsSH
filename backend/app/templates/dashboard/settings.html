@@ -26,6 +26,7 @@
         <a href="#hosting-traffic">Hosting traffic</a>
         <a href="#blocking">Blocked traffic</a>
         <a href="#tokens">API tokens</a>
+        <a href="#export">Your data</a>
         <a href="#details">Details</a>
         <a href="#danger">Delete</a>
     </nav>
@@ -1014,6 +1015,44 @@ export default function Custom404() {
             How to use them:
             <a href="/docs/#api" class="text-blue-600 hover:underline">reading statistics</a>,
             <a href="/docs/#server-events" class="text-blue-600 hover:underline">sending events from your server</a>.
+        </p>
+    </div>
+
+    <!-- Every raw row, of one kind, for a period (#226). A plain form: the
+         two buttons only choose the format. -->
+    <div id="export" class="settings-section bg-white rounded-lg shadow p-6 mb-6">
+        <h2 class="text-lg font-semibold text-gray-900">Your Data</h2>
+        <p class="text-sm text-gray-600 mt-1 mb-4">
+            Every row recorded for this site in a period, newest first, with no limit
+            on how many. Visitors are a shortened daily hash; nothing else about them
+            is kept, so nothing else is in the file.
+        </p>
+        <form method="get" action="/api/v1/analytics/export/{{ website.id }}/csv" class="export-form" data-export-form>
+            <label>
+                <span>What</span>
+                <select name="kind" data-export-kind>
+                    <option value="pageviews">Pageviews</option>
+                    <option value="events">Custom events</option>
+                    <option value="conversions">Goal conversions</option>
+                    <option value="ecommerce">Shop events</option>
+                </select>
+            </label>
+            <label>
+                <span>From</span>
+                <input type="date" name="start_date" value="{{ export_from }}" required>
+            </label>
+            <label>
+                <span>To</span>
+                <input type="date" name="end_date" value="{{ export_to }}" required>
+            </label>
+            <div class="export-buttons">
+                <button type="submit" data-export-csv>Download CSV</button>
+                <button type="submit" formaction="/api/v1/analytics/export/{{ website.id }}/json" data-export-json>JSON</button>
+            </div>
+        </form>
+        <p class="text-xs text-gray-500 mt-3">
+            Dates are days in the site's time zone, {{ site_timezone }}. The same files come from the API with a read token:
+            <a href="/docs/#api" class="text-blue-600 hover:underline">export endpoints</a>.
         </p>
     </div>
 

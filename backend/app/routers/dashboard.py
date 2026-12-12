@@ -1088,6 +1088,11 @@ async def website_settings(
         )[website.id],
         "site_timezone": site_timezone(website),
         "timezone_choices": timezone_choices(),
+        # The export form's period: the last 30 days, ending today where the
+        # site is.
+        "export_to": local_date(datetime.now(timezone.utc), site_timezone(website)).isoformat(),
+        "export_from": (local_date(datetime.now(timezone.utc), site_timezone(website))
+                        - timedelta(days=29)).isoformat(),
         # Shown beside the blocking rules, so "leave my own visits out" is
         # one click and nobody has to look their address up. Sent to the
         # person it belongs to and written nowhere.

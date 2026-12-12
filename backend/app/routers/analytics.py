@@ -9,7 +9,7 @@ Provides endpoints for:
 import logging
 from typing import List, Optional
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, status, Request, Header, Cookie
+from fastapi import APIRouter, Depends, HTTPException, status, Request, Header, Cookie, Query
 
 from app.services.usage_service import LIMIT_MESSAGE
 from app.services.analytics_recording_service import BLOCKED_MESSAGE
@@ -1254,6 +1254,21 @@ async def delete_goal(
 # DATA EXPORT ENDPOINTS
 # ============================================
 
+#: What ?kind= may ask for. Pageviews when it says nothing, as before.
+EXPORT_KINDS = "^(pageviews|events|conversions|ecommerce)$"
+
+
+def _export_window(website_id, start_date, end_date, current_user, website_service):
+    website = website_service.get_website_by_id(website_id, current_user.email)
+    if not website:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Website not found or access denied")
+    _enforce_token_scope(current_user, website_id)
+    try:
+        return parse_api_window(start_date, end_date, site_timezone(website))
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid date format")
+
+
 @router.get("/export/{website_id}/csv")
 async def export_csv(
     website_id: int,
@@ -1261,74 +1276,30 @@ async def export_csv(
     x_api_token: Optional[str] = Header(None),
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
+    kind: str = Query("pageviews", pattern=EXPORT_KINDS,
+                      description="pageviews, events, conversions or ecommerce"),
     current_user: User = Depends(get_current_user_or_token),
     website_service: WebsiteService = Depends(get_website_service),
     db: Session = Depends(get_db)
 ):
-    """Export analytics data as CSV."""
+    """Every row of one kind in the period as CSV, newest first (#226).
+
+    Streamed in batches, with no cap: it used to stop at 10,000 pageviews.
+    The session stays open until the last row is written, which FastAPI
+    guarantees for a dependency with yield and a streaming response.
+    """
     from fastapi.responses import StreamingResponse
-    from app.models.pageview import Pageview
-    import io
-    import csv
+    from app.services import raw_export
 
-    logger.info(f"CSV export request: website_id={website_id}")
-
-    # Verify website ownership
-    website = website_service.get_website_by_id(website_id, current_user.email)
-    if not website:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Website not found or access denied")
-    _enforce_token_scope(current_user, website_id)
-
-    # Parse dates
-    try:
-        start, end = parse_api_window(start_date, end_date, site_timezone(website))
-    except ValueError:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid date format")
-
-    # Get pageviews
-    from sqlalchemy import and_
-    pageviews = db.query(Pageview).filter(
-        and_(
-            Pageview.website_id == website_id,
-            Pageview.timestamp >= start,
-            Pageview.timestamp <= end,
-            # The rows the dashboard counts, so the file adds up to it (#103).
-            counted(website_id)
-        )
-    ).order_by(Pageview.timestamp.desc()).limit(10000).all()
-
-    # Create CSV
-    output = io.StringIO()
-    writer = SafeWriter(output)
-    # New columns go last: a script reading this file by position keeps
-    # finding what it found before.
-    writer.writerow([
-        'Timestamp', 'Path', 'Referrer', 'Country', 'Device', 'Browser', 'Visitor Hash',
-        'Browser Version', 'OS', 'OS Version', 'Language', 'Hostname',
-    ])
-
-    for pv in pageviews:
-        writer.writerow([
-            pv.timestamp.isoformat(),
-            pv.path,
-            pv.referrer or '',
-            pv.country or '',
-            pv.device_type or '',
-            pv.browser or '',
-            pv.visitor_hash[:16] + '...',  # Truncate for privacy
-            pv.browser_version or '',
-            pv.os or '',
-            pv.os_version or '',
-            pv.language or '',
-            pv.hostname or '',
-        ])
-
-    output.seek(0)
-    filename = f"analytics_{website_id}_{start.strftime('%Y%m%d')}_{end.strftime('%Y%m%d')}.csv"
+    logger.info(f"CSV export request: website_id={website_id}, kind={kind}")
+    start, end = _export_window(website_id, start_date, end_date, current_user, website_service)
+    chosen = raw_export.KINDS[kind]
+    stem = "analytics" if kind == "pageviews" else kind
+    filename = f"{stem}_{website_id}_{start.strftime('%Y%m%d')}_{end.strftime('%Y%m%d')}.csv"
 
     return StreamingResponse(
-        io.BytesIO(output.getvalue().encode('utf-8')),
-        media_type="text/csv",
+        raw_export.csv_chunks(db, chosen, website_id, start, end),
+        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
 
@@ -1340,65 +1311,32 @@ async def export_json(
     x_api_token: Optional[str] = Header(None),
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
+    kind: str = Query("pageviews", pattern=EXPORT_KINDS,
+                      description="pageviews, events, conversions or ecommerce"),
     current_user: User = Depends(get_current_user_or_token),
     website_service: WebsiteService = Depends(get_website_service),
     db: Session = Depends(get_db)
 ):
-    """Export analytics data as JSON."""
-    from fastapi.responses import JSONResponse
-    from app.models.pageview import Pageview
-    from sqlalchemy import and_
+    """Every row of one kind in the period as JSON, newest first (#226).
 
-    logger.info(f"JSON export request: website_id={website_id}")
+    The same document as before for pageviews, total_pageviews and the
+    pageviews list, plus `kind` and `total`; streamed, with no cap.
+    """
+    from fastapi.responses import StreamingResponse
+    from app.services import raw_export
 
-    # Verify website ownership
-    website = website_service.get_website_by_id(website_id, current_user.email)
-    if not website:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Website not found or access denied")
-    _enforce_token_scope(current_user, website_id)
+    logger.info(f"JSON export request: website_id={website_id}, kind={kind}")
+    start, end = _export_window(website_id, start_date, end_date, current_user, website_service)
+    chosen = raw_export.KINDS[kind]
+    total = raw_export.count(db, chosen, website_id, start, end)
+    stem = "analytics" if kind == "pageviews" else kind
+    filename = f"{stem}_{website_id}_{start.strftime('%Y%m%d')}_{end.strftime('%Y%m%d')}.json"
 
-    # Parse dates
-    try:
-        start, end = parse_api_window(start_date, end_date, site_timezone(website))
-    except ValueError:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid date format")
-
-    # Get pageviews
-    pageviews = db.query(Pageview).filter(
-        and_(
-            Pageview.website_id == website_id,
-            Pageview.timestamp >= start,
-            Pageview.timestamp <= end,
-            # The rows the dashboard counts, so the file adds up to it (#103).
-            counted(website_id)
-        )
-    ).order_by(Pageview.timestamp.desc()).limit(10000).all()
-
-    # Convert to dict
-    data = {
-        "website_id": website_id,
-        "start_date": start.isoformat(),
-        "end_date": end.isoformat(),
-        "total_pageviews": len(pageviews),
-        "pageviews": [
-            {
-                "timestamp": pv.timestamp.isoformat(),
-                "path": pv.path,
-                "referrer": pv.referrer,
-                "country": pv.country,
-                "device": pv.device_type,
-                "browser": pv.browser,
-                "browser_version": pv.browser_version,
-                "os": pv.os,
-                "os_version": pv.os_version,
-                "language": pv.language,
-                "hostname": pv.hostname
-            }
-            for pv in pageviews
-        ]
-    }
-
-    return JSONResponse(content=data)
+    return StreamingResponse(
+        raw_export.json_chunks(db, chosen, website_id, start, end, total),
+        media_type="application/json",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
 
 
 # ============================================
