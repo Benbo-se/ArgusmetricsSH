@@ -1492,6 +1492,22 @@ argus.trackEcommerce('purchase', {
                         </div>
                     </section>
 
+                    <!-- Moving from Matomo -->
+                    <section id="import-matomo" class="mb-12">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Bringing Your History from Matomo</h2>
+                        <p class="text-gray-700 mb-4">
+                            A server command reads Matomo's own visit log through its Reporting API and writes each pageview in it as a pageview here. Every card, filter, funnel, export and query then works on the imported years as it does on today; nothing is kept apart or merged later.
+                        </p>
+                        <pre class="bg-gray-900 text-gray-100 rounded-lg p-4 text-sm overflow-x-auto mb-4"><code>./argus import-matomo --website 14 --matomo-url https://stats.example.org --site-id 3 --from 2021-01-01</code></pre>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4 mb-4">
+                            <li>It asks for a Matomo <code>token_auth</code> with view access to the site, or reads <code>MATOMO_TOKEN</code>. The token is never an argument, so it does not end up in the shell history, and it is sent in the request body.</li>
+                            <li><strong>What comes over</strong>, for every page a visit viewed: the page and hostname, the time, the referrer, country, device type, browser and system with their major versions, language, screen width and campaign tags. Not the address and not Matomo's visitor id: a visitor here is the daily hash, made from Matomo's id, the day and this instance's secret.</li>
+                            <li><strong>What does not:</strong> events, goals, downloads, outlinks and orders, which Matomo defines in ways that do not map one to one. Goals on a page count on the imported pageviews once you make them here.</li>
+                            <li>Matomo can delete old raw data and keep only reports. Those days have nothing to import, and the command says how many there were.</li>
+                            <li>Running a range again replaces it, as long as the website's time zone here is the one the site has in Matomo. Imported pageviews do not count against a monthly limit. <code>--undo</code> deletes everything imported for the website and nothing else.</li>
+                        </ul>
+                    </section>
+
                     <!-- Team Management -->
                     <section id="team-management" class="mb-12">
                         <h2 class="text-3xl font-bold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">Team Management</h2>

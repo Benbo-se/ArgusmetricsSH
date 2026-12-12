@@ -118,6 +118,11 @@ class Pageview(Base):
     # ever reports that a person was absent.
     engaged = Column(Boolean, nullable=True)
 
+    # Where the row was imported from, 'matomo' (#53). NULL for what the
+    # tracker or a server recorded. An import is redone a day at a time by
+    # replacing that day's imported rows, and undone by deleting them.
+    imported_from = Column(String(16), nullable=True)
+
     # Composite indexes for common query patterns
     __table_args__ = (
         Index('idx_pageviews_website_timestamp', 'website_id', 'timestamp'),
