@@ -2995,6 +2995,11 @@ document.addEventListener('alpine:init', () => {
                 url.searchParams.delete('properties')
             }
 
+            // Without a filter, a website with a default view would open on
+            // it again; view=all says the filters were taken off on purpose.
+            if (this.state.has_default_view && !this.hasFilters) url.searchParams.set('view', 'all')
+            else url.searchParams.delete('view')
+
             window.location.href = url.toString()
         },
     }))

@@ -14,7 +14,7 @@ Provides endpoints for:
 import logging
 import re
 from typing import Optional
-from urllib.parse import quote
+from urllib.parse import parse_qsl, quote, urlencode
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, Request, HTTPException, status, Form
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -824,6 +824,18 @@ def website_dashboard(
 
     filters = FilterSet.from_query(request.query_params)
 
+    # The website's default view (#298): opened without filters, and without
+    # the view=all that "Clear all" leaves, the overview shows the filters its
+    # team saved. A redirect rather than applying them quietly, so the chips,
+    # the address and every number agree on what is shown.
+    if website.default_view and not filters and request.query_params.get("view") != "all":
+        carried = [(k, v) for k, v in request.query_params.multi_items() if k != "view"]
+        query = urlencode(carried)
+        return RedirectResponse(
+            url=f"/dashboard/website/{website_id}?{query + '&' if query else ''}{website.default_view}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
     # Get dashboard stats with filters
     try:
         stats = analytics_service.get_dashboard_stats(
@@ -926,9 +938,51 @@ def website_dashboard(
         "annotations": annotations,
         "can_annotate": can_annotate,
         "annotation_max_length": MAX_NOTE_LENGTH,
+        "default_view": website.default_view,
         **_range_context(window, mode),
         **_filter_context(filters, goal_names(analytics_service.db, website_id, filters)),
     })
+
+
+def default_view_of(query: str) -> Optional[str]:
+    """The filters in a query string, normalised as the overview writes
+    them, or None when there are none. Only filters: the range, the
+    comparison and anything else in the address are not part of a view."""
+    view = FilterSet.from_query(dict(parse_qsl(query or "", keep_blank_values=False))).query_string()
+    return view if view and len(view) <= 2048 else None
+
+
+@router.post("/dashboard/website/{website_id}/default-view", response_class=RedirectResponse)
+def save_default_view(
+    website_id: int,
+    view: str = Form(""),
+    back: str = Form(""),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Save the filters shown as the overview's default, or clear it with an
+    empty view. Owner and admin, as for goals and notes: it changes what the
+    whole team sees first."""
+    from app.models.website import Website
+    from app.models.website_member import MemberRole
+    from app.services.team_service import require_website_role_or_404
+
+    require_website_role_or_404(db, current_user.email, website_id, MemberRole.ADMIN)
+    website = db.query(Website).filter(Website.id == website_id).first()
+    if website is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Website not found")
+    website.default_view = default_view_of(view)
+    db.commit()
+    logger.info(f"Default view {'saved' if website.default_view else 'cleared'}: website_id={website_id}")
+
+    # Back to the page as it was, through the same normalisation: an address
+    # put together here, never one taken from the form as it stands.
+    range_items = [(k, v) for k, v in parse_qsl(back or "") if k in ("range", "start_date", "end_date", "compare")]
+    shown = default_view_of(back) or ""
+    query = urlencode(range_items + ([] if shown else [("view", "all")]))
+    if shown:
+        query = f"{query}&{shown}" if query else shown
+    return RedirectResponse(url=f"/dashboard/website/{website_id}?{query}", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/dashboard/website/{website_id}/stats", response_class=HTMLResponse)

@@ -926,6 +926,21 @@ input::placeholder { color: var(--text-muted) !important; }
     color: var(--text-muted);
 }
 .chip-clear:hover { color: var(--crit); }
+/* The default view (#298): set apart from the chips, after Clear all. */
+.chip-form {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    margin-left: auto;
+}
+.chip-form .chip-clear:hover { color: var(--brand-500); }
+.chip-note { font-size: .8125rem; color: var(--text-muted); }
+.default-view-note {
+    margin: -.5rem 0 1.5rem;
+    font-size: .8125rem;
+    color: var(--text-muted);
+}
+.default-view-note a { font-weight: 600; color: var(--brand-500); }
 
 /* --- Breakdown cards ----------------------------------------------------- */
 .breakdown-grid {
