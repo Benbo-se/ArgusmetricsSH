@@ -26,7 +26,8 @@
     'filters': filter_state.active,
     'filter_keys': filter_state['keys'],
     'filter_suffixes': filter_state.suffixes,
-    'filter_operators': filter_state.operators
+    'filter_operators': filter_state.operators,
+    'has_default_view': default_view is not none
 } | tojson }}</script>
 {% set active = 'analytics' %}
 {% include 'components/sidebar.html' with context %}
@@ -256,7 +257,27 @@
         </template>
 
         <button type="button" @click="clearAllFilters" class="chip-clear">Clear all</button>
+        {# The default view (#298), for those who may change what the team
+           sees first. A plain form: the server normalises what is saved. #}
+        {% if can_annotate and filters %}
+        <form method="post" action="/dashboard/website/{{ website.id }}/default-view" class="chip-form">
+            <input type="hidden" name="back" value="{{ request.url.query }}">
+            {% if default_view and default_view == filter_query %}
+            <input type="hidden" name="view" value="">
+            <span class="chip-note">Opens with these filters</span>
+            <button type="submit" class="chip-clear">Stop</button>
+            {% else %}
+            <input type="hidden" name="view" value="{{ filter_query }}">
+            <button type="submit" class="chip-clear" title="Opening this website's analytics will show these filters">Open with these filters</button>
+            {% endif %}
+        </form>
+        {% endif %}
     </div>
+    {% if default_view and not filters %}
+    <p class="default-view-note">
+        Showing all traffic. <a href="/dashboard/website/{{ website.id }}?{{ range_query }}&{{ default_view }}">Back to the default view</a>
+    </p>
+    {% endif %}
 
     <!-- Stats cards with auto-refresh -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-6">

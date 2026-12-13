@@ -47,6 +47,9 @@ class Website(Base):
     exclude_datacenter = Column(
         Boolean, nullable=False, default=True, server_default=text("true")
     )
+    # The filters the overview opens with, as the query string it writes
+    # (#298). NULL is none: the overview opens on all counted traffic.
+    default_view = Column(String(2048), nullable=True)
 
     # Email Reports Configuration
     email_reports_enabled = Column(Boolean, default=False, nullable=False, index=True)
