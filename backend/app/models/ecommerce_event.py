@@ -3,7 +3,7 @@ E-commerce event model for revenue tracking.
 
 Tracks purchase events, product views, cart additions, and revenue data.
 """
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, DECIMAL, Index, CheckConstraint, text
+from sqlalchemy import BigInteger, Column, Integer, String, DateTime, ForeignKey, DECIMAL, Index, CheckConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import func
 from app.database import Base
@@ -48,7 +48,7 @@ class EcommerceEvent(Base):
 
     __tablename__ = "ecommerce_events"
 
-    id = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True)
     website_id = Column(Integer, ForeignKey("websites.id", ondelete="CASCADE"), nullable=False, index=True)
 
     # Denormalised from websites.user_email so row-level security policies can

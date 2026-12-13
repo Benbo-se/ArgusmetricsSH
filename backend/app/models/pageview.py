@@ -5,7 +5,7 @@ Scaling note: When pageview volume exceeds ~50M rows/year, consider
 PostgreSQL native table partitioning (PARTITION BY RANGE on timestamp),
 or TimescaleDB hypertables (the bundled image ships the extension).
 """
-from sqlalchemy import Boolean, Column, Integer, String, DateTime, ForeignKey, Index, Text, text
+from sqlalchemy import BigInteger, Boolean, Column, Integer, String, DateTime, ForeignKey, Index, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import func
 from app.database import Base
@@ -54,7 +54,7 @@ class Pageview(Base):
     # that are prefix-covered by the composites below (website_id, visitor_hash,
     # timestamp) or too low-cardinality to ever win (country, device, browser)
     # are deliberately absent.
-    id = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True)
     website_id = Column(Integer, ForeignKey("websites.id", ondelete="CASCADE"), nullable=False)
 
     # Denormalised from websites.user_email so row-level security policies can
