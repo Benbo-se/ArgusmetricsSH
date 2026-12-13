@@ -56,6 +56,7 @@ EXEMPT = {
     "GET /robots.txt": "generated file",
     "GET /sitemap.xml": "generated file",
     "GET /favicon.ico": "static file",
+    "GET /api/openapi.json": "the published API description, built from the routes; no database",
     "GET /health": "pings the connection; touches no policied table",
     # Authentication itself, which runs before anyone has an identity. These
     # touch users and sessions, neither of which is policied.

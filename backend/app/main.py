@@ -656,6 +656,101 @@ def favicon():
     favicon_path = os.path.join(os.path.dirname(__file__), "static", "favicon.ico")
     return FileResponse(favicon_path, media_type="image/x-icon")
 
+# The published API description (#212). /api/openapi.json, whatever DEBUG
+# says, but only the part of the API a program outside the dashboard can
+# call: what takes an API token (X-API-Token, or the events token) and the
+# endpoints the tracking script posts to. The dashboard's own routes, sign-in
+# and administration are left out, not because the code is secret (it is
+# AGPL) but because a description listing them invites using them as an API,
+# and they change whenever the dashboard does. With DEBUG on, FastAPI's full
+# description and its two viewers are at the same address as before.
+from fastapi.openapi.utils import get_openapi
+
+#: Paths that take no credential at all because a browser posts to them, and
+#: the events endpoint, whose token is read from the request by hand.
+PUBLIC_PATHS = frozenset({
+    "/api/v1/analytics/track", "/api/v1/analytics/track-event",
+    "/api/v1/analytics/track-ecommerce", "/api/v1/analytics/track-engaged",
+    "/api/v1/analytics/track-scroll", "/api/v1/analytics/track-vitals",
+    "/api/v1/revenue/track", "/api/v1/analytics/events",
+})
+
+
+def is_public_operation(path: str, operation: dict) -> bool:
+    """Whether an operation belongs in the published description: one of
+    the paths above, or one that takes an API token."""
+    if path in PUBLIC_PATHS:
+        return True
+    return any(
+        param.get("in") == "header" and param.get("name", "").lower() == "x-api-token"
+        for param in operation.get("parameters", [])
+    )
+
+
+def _refs(node):
+    if isinstance(node, dict):
+        ref = node.get("$ref")
+        if isinstance(ref, str):
+            yield ref.rsplit("/", 1)[-1]
+        for value in node.values():
+            yield from _refs(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _refs(value)
+
+
+_public_schema = None
+
+
+def public_openapi() -> dict:
+    """The full description, cut to the public operations and the schemas
+    they use."""
+    global _public_schema
+    if _public_schema is None:
+        full = get_openapi(title=app.title, version=app.version, routes=app.routes)
+        paths = {}
+        for path, operations in full.get("paths", {}).items():
+            kept = {method: op for method, op in operations.items() if is_public_operation(path, op)}
+            if kept:
+                paths[path] = kept
+        defined = full.get("components", {}).get("schemas", {})
+        needed, todo = set(), list(_refs(paths))
+        while todo:
+            name = todo.pop()
+            if name in needed or name not in defined:
+                continue
+            needed.add(name)
+            todo.extend(_refs(defined[name]))
+        _public_schema = {
+            "openapi": full["openapi"],
+            "info": {
+                "title": f"{settings.APP_NAME} API",
+                "version": app.version,
+                "description": (
+                    "Reading statistics with an API token (send it as X-API-Token), sending "
+                    "events from a server with an events token, and the endpoints the "
+                    "tracking script posts to. Documentation: https://argusmetrics.io/docs/#api"
+                ),
+            },
+            "paths": paths,
+            "components": {
+                "schemas": {name: defined[name] for name in sorted(needed)},
+                "securitySchemes": {
+                    "ApiToken": {"type": "apiKey", "in": "header", "name": "X-API-Token"},
+                },
+            },
+        }
+    return _public_schema
+
+
+if not settings.DEBUG:
+    from fastapi.responses import JSONResponse
+
+    @app.get("/api/openapi.json", include_in_schema=False)
+    def published_openapi():
+        return JSONResponse(public_openapi(), headers={"Cache-Control": "public, max-age=3600"})
+
+
 # Mount static files (tracking script and dashboard assets)
 import os
 static_dir = os.path.join(os.path.dirname(__file__), "static")
