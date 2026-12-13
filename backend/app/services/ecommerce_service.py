@@ -19,6 +19,7 @@ from user_agents import parse
 
 from app.config import settings
 from app.models.ecommerce_event import EcommerceEvent
+from app.models.ecommerce_item import EcommerceItem
 from app.models.website import Website
 from app.utils.security import generate_visitor_hash
 from app.utils.date_helpers import DEFAULT_TIMEZONE, sql_local_day
@@ -27,6 +28,11 @@ from app.services.filters import FilterSet, visitor_conditions
 from app.services.usage_service import LIMIT_MESSAGE, may_record
 
 logger = logging.getLogger(__name__)
+
+
+def _field(line, name):
+    """A field of an order line, given as the schema's model or a dict."""
+    return line.get(name) if isinstance(line, dict) else getattr(line, name, None)
 
 
 class EcommerceService:
@@ -147,6 +153,7 @@ class EcommerceService:
         utm_content: Optional[str] = None,
         utm_term: Optional[str] = None,
         visitor_hash: Optional[str] = None,
+        items: Optional[List] = None,
     ) -> Tuple[bool, str, Optional[int]]:
         """
         Record an e-commerce event.
@@ -178,6 +185,11 @@ class EcommerceService:
             visitor_hash: Used as it is when given, for a server-side event
                 that arrives without a visitor's address and user agent.
                 Device, browser and country are then left empty, not guessed.
+            items: The order's lines for a purchase of several products
+                (#181), each with product fields, quantity and unit price.
+                Written to ecommerce_items in the same transaction as the
+                purchase, and the purchase row then carries no product of
+                its own, so no product is counted twice.
 
         Returns:
             Tuple[bool, str, Optional[int]]: (success, message, event_id)
@@ -222,6 +234,12 @@ class EcommerceService:
 
             # Get country from IP
             country = self._get_country_from_ip(ip_address) if ip_address else None
+
+            lines = list(items or []) if event_type == "purchase" else []
+            if lines:
+                product_id = product_name = product_category = None
+                product_brand = product_variant = price = None
+                quantity = sum(int(_field(line, "quantity") or 1) for line in lines)
 
             # Create e-commerce event record
             ecommerce_event = EcommerceEvent(
@@ -291,6 +309,21 @@ class EcommerceService:
                     return False, "Invalid event data", None
 
             self.db.add(ecommerce_event)
+            for line in lines:
+                self.db.add(EcommerceItem(
+                    website_id=website.id,
+                    transaction_id=transaction_id,
+                    product_id=_field(line, "product_id"),
+                    product_name=_field(line, "product_name"),
+                    product_category=_field(line, "product_category"),
+                    product_brand=_field(line, "product_brand"),
+                    product_variant=_field(line, "product_variant"),
+                    quantity=int(_field(line, "quantity") or 1),
+                    price=_field(line, "price"),
+                    currency=currency.upper(),
+                    visitor_hash=visitor_hash,
+                    timestamp=ecommerce_event.timestamp,
+                ))
             try:
                 self.db.commit()
             except IntegrityError as e:
@@ -470,49 +503,65 @@ class EcommerceService:
         logger.info(f"Getting top products: website_id={website_id}, currency={currency}")
 
         try:
-            # Query purchase events grouped by product
-            products = self.db.query(
-                EcommerceEvent.product_id,
-                EcommerceEvent.product_name,
-                EcommerceEvent.product_category,
-                func.sum(EcommerceEvent.quantity).label('units_sold'),
-                func.sum(EcommerceEvent.revenue).label('total_revenue'),
-                func.count(distinct(EcommerceEvent.visitor_hash)).label('unique_buyers')
-            ).filter(
-                and_(
-                    EcommerceEvent.website_id == website_id,
-                    EcommerceEvent.event_type == 'purchase',
-                    EcommerceEvent.timestamp >= start_date,
-                    EcommerceEvent.timestamp <= end_date,
-                    EcommerceEvent.currency == currency,
-                    EcommerceEvent.product_name.isnot(None),
-                    *visitor_conditions(
-                        filters, EcommerceEvent.visitor_hash, website_id, start_date, end_date
-                    ),
-                )
-            ).group_by(
-                EcommerceEvent.product_id,
-                EcommerceEvent.product_name,
-                EcommerceEvent.product_category
-            ).order_by(
-                func.sum(EcommerceEvent.revenue).desc()
-            ).limit(limit).all()
+            # Products from two places (#181): a purchase sent with one
+            # product carries it on its own row, at the order's revenue, as
+            # it always has; a purchase sent with items has a row per line in
+            # ecommerce_items, at quantity times unit price, and none on the
+            # purchase row. One union, so a product sold both ways is one row
+            # and its buyers are counted once.
+            from sqlalchemy import select, union_all
 
-            # Get total unique products
-            total_products = self.db.query(
-                func.count(distinct(EcommerceEvent.product_id))
-            ).filter(
-                and_(
-                    EcommerceEvent.website_id == website_id,
-                    EcommerceEvent.event_type == 'purchase',
-                    EcommerceEvent.timestamp >= start_date,
-                    EcommerceEvent.timestamp <= end_date,
-                    EcommerceEvent.currency == currency,
-                    EcommerceEvent.product_name.isnot(None),
-                    *visitor_conditions(
-                        filters, EcommerceEvent.visitor_hash, website_id, start_date, end_date
-                    ),
-                )
+            single = select(
+                EcommerceEvent.product_id.label("product_id"),
+                EcommerceEvent.product_name.label("product_name"),
+                EcommerceEvent.product_category.label("product_category"),
+                EcommerceEvent.quantity.label("quantity"),
+                EcommerceEvent.revenue.label("amount"),
+                EcommerceEvent.visitor_hash.label("visitor_hash"),
+            ).where(
+                EcommerceEvent.website_id == website_id,
+                EcommerceEvent.event_type == 'purchase',
+                EcommerceEvent.timestamp >= start_date,
+                EcommerceEvent.timestamp <= end_date,
+                EcommerceEvent.currency == currency,
+                EcommerceEvent.product_name.isnot(None),
+                *visitor_conditions(
+                    filters, EcommerceEvent.visitor_hash, website_id, start_date, end_date
+                ),
+            )
+            lines = select(
+                EcommerceItem.product_id,
+                EcommerceItem.product_name,
+                EcommerceItem.product_category,
+                EcommerceItem.quantity,
+                (EcommerceItem.price * EcommerceItem.quantity).label("amount"),
+                EcommerceItem.visitor_hash,
+            ).where(
+                EcommerceItem.website_id == website_id,
+                EcommerceItem.timestamp >= start_date,
+                EcommerceItem.timestamp <= end_date,
+                EcommerceItem.currency == currency,
+                *visitor_conditions(
+                    filters, EcommerceItem.visitor_hash, website_id, start_date, end_date
+                ),
+            )
+            sold = union_all(single, lines).subquery()
+
+            products = self.db.execute(
+                select(
+                    sold.c.product_id,
+                    sold.c.product_name,
+                    sold.c.product_category,
+                    func.sum(sold.c.quantity).label('units_sold'),
+                    func.sum(sold.c.amount).label('total_revenue'),
+                    func.count(distinct(sold.c.visitor_hash)).label('unique_buyers'),
+                ).group_by(
+                    sold.c.product_id, sold.c.product_name, sold.c.product_category
+                ).order_by(func.sum(sold.c.amount).desc()).limit(limit)
+            ).all()
+
+            total_products = self.db.execute(
+                select(func.count(distinct(sold.c.product_id)))
             ).scalar() or 0
 
             product_list = [

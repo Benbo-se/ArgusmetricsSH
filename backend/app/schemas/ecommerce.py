@@ -7,6 +7,23 @@ from datetime import datetime
 from decimal import Decimal
 
 
+#: Order lines in one purchase. A basket larger than this is rare enough to
+#: be a mistake, and the limit keeps one request from writing a thousand rows.
+MAX_ITEMS = 50
+
+
+class EcommerceItem(BaseModel):
+    """One line of an order (#181): a product, how many and the unit price."""
+
+    product_id: Optional[str] = Field(None, max_length=255)
+    product_name: str = Field(..., min_length=1, max_length=500)
+    product_category: Optional[str] = Field(None, max_length=255)
+    product_brand: Optional[str] = Field(None, max_length=255)
+    product_variant: Optional[str] = Field(None, max_length=255)
+    quantity: int = Field(default=1, ge=1, le=10_000)
+    price: Decimal = Field(..., ge=0, le=100_000_000, description="Price per unit")
+
+
 class EcommerceEventRequest(BaseModel):
     """
     Request schema for tracking e-commerce events.
@@ -133,6 +150,16 @@ class EcommerceEventRequest(BaseModel):
         example=99.99
     )
 
+    items: Optional[List[EcommerceItem]] = Field(
+        None,
+        description=(
+            "The order's lines, for a purchase of more than one product. Each is "
+            "a product with its quantity and unit price; revenue stays the order's "
+            "total. The single product fields above are then left out."
+        ),
+        max_length=MAX_ITEMS,
+    )
+
     # Additional properties
     properties: Optional[Dict[str, Any]] = Field(
         None,
@@ -185,6 +212,14 @@ class EcommerceEventRequest(BaseModel):
         purchase events bypass idempotency entirely."""
         if self.event_type in ("purchase", "refund") and not self.transaction_id:
             raise ValueError(f"transaction_id is required for {self.event_type} events")
+        return self
+
+    @model_validator(mode="after")
+    def items_only_on_a_purchase(self):
+        """Lines belong to an order. On any other event they would be counted
+        as sold products that nobody bought."""
+        if self.items and self.event_type != "purchase":
+            raise ValueError("items can only be sent with a purchase")
         return self
 
     @model_validator(mode="after")

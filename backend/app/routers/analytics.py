@@ -1196,6 +1196,7 @@ async def track_ecommerce(
         utm_campaign=event_data.utm_campaign,
         utm_content=event_data.utm_content,
         utm_term=event_data.utm_term,
+        items=event_data.items,
     )
 
     await tell("recorded" if success else "refused", message)
