@@ -470,6 +470,7 @@ class CleanupService:
                     ("pageviews", "timestamp"),
                     ("custom_events", "timestamp"),
                     ("ecommerce_events", "timestamp"),
+                    ("ecommerce_items", "timestamp"),
                     # The transaction claims age out with the events they
                     # protect. Left alone they would be the one table that
                     # grows forever, and a claim outliving its purchase

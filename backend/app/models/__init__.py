@@ -31,6 +31,7 @@ from app.models.block_rule import BlockRule
 from app.models.two_factor_recovery_code import TwoFactorRecoveryCode
 from app.models.web_vital import WebVital
 from app.models.account_token import AccountToken
+from app.models.ecommerce_item import EcommerceItem
 
 __all__ = [
     "User",
@@ -45,6 +46,7 @@ __all__ = [
     "TwoFactorRecoveryCode",
     "WebVital",
     "AccountToken",
+    "EcommerceItem",
     "Session",
     "Website",
     "Pageview",

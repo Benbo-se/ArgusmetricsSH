@@ -522,6 +522,9 @@
      'product_category', 'product_brand', 'product_variant', 'price', 'properties'].forEach(function(field) {
       payload[field] = data[field] || null;
     });
+    // A purchase of several products: its lines, each with a quantity and a
+    // unit price (#181). Passed as given; the server checks them.
+    if (Array.isArray(data.items)) payload.items = data.items;
 
     send(ecomEndpoint, payload);
   }

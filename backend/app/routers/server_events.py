@@ -218,6 +218,7 @@ async def _record(
         utm_content=shop.utm_content,
         utm_term=shop.utm_term,
         visitor_hash=visitor_hash,
+        items=shop.items,
     )
     if not success:
         return REFUSED, message

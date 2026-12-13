@@ -26,7 +26,7 @@ _EVENT_ONLY = ("name",)
 _ECOMMERCE_ONLY = (
     "event_type", "event_name", "transaction_id", "revenue", "currency", "tax",
     "shipping", "product_id", "product_name", "product_category",
-    "product_brand", "product_variant", "quantity", "price",
+    "product_brand", "product_variant", "quantity", "price", "items",
 )
 
 
@@ -85,6 +85,9 @@ class ServerEvent(BaseModel):
     product_variant: Optional[str] = Field(None, max_length=255)
     quantity: Optional[int] = None
     price: Optional[Decimal] = None
+    items: Optional[List[Dict[str, Any]]] = Field(
+        None, description="A purchase's order lines, as for the browser endpoint."
+    )
 
     properties: Optional[Dict[str, Any]] = None
 

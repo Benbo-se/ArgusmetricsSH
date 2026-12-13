@@ -985,3 +985,51 @@ class TestAccountTokens:
         assert conn.execute(text("SELECT argus_resolve_account_token('hash-resolved')")).scalar() \
             == made["alice"]["email"]
         assert self._names(conn) == set()
+
+
+class TestEcommerceItems:
+    """Order lines (#181): the tracking context adds lines for its own
+    website and reads none, the team reads its own websites' lines."""
+
+    def _add(self, conn, website_id, name):
+        conn.execute(
+            text("INSERT INTO ecommerce_items (website_id, transaction_id, product_name, price,"
+                 " currency, visitor_hash) VALUES (:w, 'o-1', :n, 10, 'SEK', :h)"),
+            {"w": website_id, "n": name, "h": "v" * 64},
+        )
+
+    def _names(self, conn):
+        return {r[0] for r in conn.execute(text("SELECT product_name FROM ecommerce_items"))}
+
+    def test_the_table_is_policied_and_not_owned_by_this_role(self, engine):
+        with engine.connect() as conn:
+            owner, enabled = conn.execute(
+                text(
+                    "SELECT t.tableowner, c.relrowsecurity FROM pg_tables t "
+                    "JOIN pg_class c ON c.relname = t.tablename "
+                    "WHERE t.tablename = 'ecommerce_items'"
+                )
+            ).one()
+            role = conn.execute(text("SELECT current_user")).scalar()
+        assert enabled, "row-level security is not enabled on ecommerce_items"
+        assert owner != role, f"{role} owns ecommerce_items; policies do not apply to it"
+
+    def test_tracking_writes_its_own_site_and_reads_nothing(self, tenants):
+        conn, made = tenants
+        alice_site = made["alice"]["website_id"]
+        _context(conn, "tracking", website_id=str(alice_site))
+        self._add(conn, alice_site, "from-the-shop")
+        assert self._names(conn) == set(), "the tracking context reads order lines"
+        with pytest.raises(Exception):
+            with conn.begin_nested():
+                self._add(conn, made["bob"]["website_id"], "into-bobs-shop")
+
+    def test_lines_do_not_cross_tenants(self, tenants):
+        conn, made = tenants
+        _context(conn, "job")
+        self._add(conn, made["alice"]["website_id"], "alice-mug")
+        self._add(conn, made["bob"]["website_id"], "bob-beans")
+        _context(conn, "user", user_email=made["alice"]["email"])
+        assert self._names(conn) == {"alice-mug"}
+        _context(conn, "user", user_email=made["bob"]["email"])
+        assert self._names(conn) == {"bob-beans"}
