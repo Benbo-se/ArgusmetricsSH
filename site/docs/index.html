@@ -24,7 +24,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/img/icon-180.png">
     <link rel="manifest" href="/static/manifest.json">
-    <link rel="stylesheet" href="/static/css/tailwind.min.css?v=1bc6fcf8">
+    <link rel="stylesheet" href="/static/css/tailwind.min.css?v=3ad3c495">
     <link rel="stylesheet" href="/static/css/site.css?v=38a0f0ff">
     <link rel="stylesheet" href="/static/css/fontawesome.min.css?v=1edb1725">
     <link rel="stylesheet" href="/static/css/argus.css?v=9e7a650c">
@@ -1554,6 +1554,9 @@ argus.trackEcommerce('purchase', {
                         <p class="text-gray-700 mb-4">
                             Access your analytics data programmatically via our RESTful API.
                         </p>
+                        <p class="text-gray-700 mb-4">
+                            Every instance describes this API at <code>/api/openapi.json</code>, in OpenAPI 3.1, for generating a client or loading into a tool such as Postman. It holds what a token can call and the endpoints the tracking script posts to, and nothing of the dashboard's own routes. This instance's is at <a href="https://argusmetrics.io/api/openapi.json" class="text-blue-600 hover:underline">argusmetrics.io/api/openapi.json</a>.
+                        </p>
 
                         <h3 class="text-xl font-semibold text-gray-900 mb-3 mt-6">Authentication</h3>
                         <p class="text-gray-700 mb-4">
@@ -1567,6 +1570,9 @@ argus.trackEcommerce('purchase', {
                         <p class="text-gray-700 mb-4">
                             A token belongs to one website. One created to read can only read, and answers 404 for every other website, including others you own. A token can be made to stop working after 30 days, 90 days or a year; after that it is refused like a token that never existed, and the settings page says it has expired. Sending events takes a token of the other kind, see <a href="#server-events" class="text-blue-600 hover:underline">Events from Your Server</a>.
                         </p>
+                        <p class="text-gray-700 mb-4">
+                            To read several websites with one token, for a report across clients or a dashboard in Grafana, make an account token under Account, "API tokens for all your websites". It starts with <code>argacc_</code>, is sent the same way, and reads every website you can see, with your role on each: when you lose a website, so does the token. It can only read, and it can expire like any other. The assistant connection (MCP) still takes a website's own token.
+                        </p>
                         <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-6 overflow-x-auto">
                             <pre><code>GET /api/v1/analytics/stats/{website_id}?start_date=&amp;end_date=
 GET /api/v1/analytics/realtime/{website_id}
@@ -1578,6 +1584,14 @@ GET /api/v1/analytics/export/{website_id}/json?kind=pageviews</code></pre>
                         <p class="text-gray-700 mb-4">
                             The export is every row in the period, newest first, with no limit, written as it is read so a year of a busy site does not have to fit in memory anywhere. <code>kind</code> is <code>pageviews</code> (the default), <code>events</code>, <code>conversions</code> or <code>ecommerce</code>. Pageviews keep the columns they always had, in the same order. The CSV carries a shortened daily visitor hash and the JSON none; there is nothing else about a visitor to carry. The same files are under Settings, Your Data.
                         </p>
+                        <p class="text-gray-700 mb-4">
+                            For a file every night, to a data warehouse or a backup, a line in the crontab of any machine is enough. This fetches yesterday's events into a dated file:
+                        </p>
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-6 overflow-x-auto">
+                            <pre><code>15 3 * * * curl -fsS -H "X-API-Token: $ARGUS_TOKEN" \
+  "https://your-argusmetrics-instance.com/api/v1/analytics/export/7/csv?kind=events&amp;start_date=$(date -d yesterday +\%F)&amp;end_date=$(date -d yesterday +\%F)" \
+  -o "/srv/exports/events-$(date -d yesterday +\%F).csv"</code></pre>
+                        </div>
                         <p class="text-gray-700 mb-4">
                             <code>realtime</code> answers with the visitors of the last five minutes, the latest pageviews, and <code>per_minute</code>: pageviews in each of the last 30 minutes, oldest first and the current minute last. It is the series the dashboard draws above its live visitors.
                         </p>

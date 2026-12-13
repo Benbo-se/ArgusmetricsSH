@@ -930,3 +930,58 @@ class TestWebVitals:
 
         _context(conn, "user", user_email=made["alice"]["email"])
         assert self._paths(conn) == {"/alice"}
+
+
+class TestAccountTokens:
+    """Account tokens (#212): a person sees, makes and revokes only their
+    own, and the resolver answers before any context exists."""
+
+    def _add(self, conn, email, name):
+        conn.execute(
+            text("INSERT INTO account_tokens (user_email, name, token) VALUES (:e, :n, :t)"),
+            {"e": email, "n": name, "t": f"hash-{name}"},
+        )
+
+    def _names(self, conn):
+        return {r[0] for r in conn.execute(text("SELECT name FROM account_tokens"))}
+
+    def test_the_table_is_policied_and_not_owned_by_this_role(self, engine):
+        with engine.connect() as conn:
+            owner, enabled = conn.execute(
+                text(
+                    "SELECT t.tableowner, c.relrowsecurity FROM pg_tables t "
+                    "JOIN pg_class c ON c.relname = t.tablename "
+                    "WHERE t.tablename = 'account_tokens'"
+                )
+            ).one()
+            role = conn.execute(text("SELECT current_user")).scalar()
+        assert enabled, "row-level security is not enabled on account_tokens"
+        assert owner != role, f"{role} owns account_tokens; policies do not apply to it"
+
+    def test_tokens_do_not_cross_people(self, tenants):
+        conn, made = tenants
+        alice, bob = made["alice"]["email"], made["bob"]["email"]
+        _context(conn, "user", user_email=alice)
+        self._add(conn, alice, "alice-grafana")
+        _context(conn, "user", user_email=bob)
+        self._add(conn, bob, "bob-sheet")
+        assert self._names(conn) == {"bob-sheet"}
+        conn.execute(text("DELETE FROM account_tokens"))
+        _context(conn, "user", user_email=alice)
+        assert self._names(conn) == {"alice-grafana"}, "bob deleted alice's token"
+
+    def test_nobody_makes_a_token_for_someone_else(self, tenants):
+        conn, made = tenants
+        _context(conn, "user", user_email=made["bob"]["email"])
+        with pytest.raises(Exception):
+            with conn.begin_nested():
+                self._add(conn, made["alice"]["email"], "planted")
+
+    def test_the_resolver_needs_no_context(self, tenants):
+        conn, made = tenants
+        _context(conn, "user", user_email=made["alice"]["email"])
+        self._add(conn, made["alice"]["email"], "resolved")
+        _context(conn, "tracking")
+        assert conn.execute(text("SELECT argus_resolve_account_token('hash-resolved')")).scalar() \
+            == made["alice"]["email"]
+        assert self._names(conn) == set()

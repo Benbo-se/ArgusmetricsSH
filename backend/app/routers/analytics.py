@@ -345,6 +345,22 @@ async def get_current_user_or_token(
                 )
                 return user
 
+        # An account token (#212): the same identity on every website its
+        # owner can read, so no website scope is set and each endpoint's own
+        # access check decides, as for a signed-in session. It can still
+        # only reach the endpoints that take a token, which only read.
+        from app.services import account_tokens
+        email = account_tokens.resolve(db, token_hash)
+        if email:
+            user = db.query(User).filter(User.email == email).first()
+            if user:
+                set_rls_context(db, context="user", user_email=user.email)
+                account_tokens.touch(db, token_hash)
+                user._api_token_website_id = None
+                user._account_token = True
+                logger.debug(f"Authenticated via account token: {mask_email(user.email)}")
+                return user
+
         logger.warning(f"Invalid API token provided")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

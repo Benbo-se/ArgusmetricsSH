@@ -170,6 +170,11 @@ async def authenticate_mcp_token(
         authorization=None, x_api_token=token, session_token=None, db=db
     )
 
+    if getattr(user, "_account_token", False):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="The assistant connection takes a website's read token, not an account token",
+        )
     website_id = getattr(user, "_api_token_website_id", None)
     if website_id is None:
         # Cannot happen while the call above is given a token. It is here so

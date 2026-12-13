@@ -11,6 +11,7 @@ their unlocked laptop: the password to turn it on, and the password plus a
 current code to turn it off or to replace the recovery codes.
 """
 import logging
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Form, Request
@@ -22,7 +23,7 @@ from app.database import get_db
 from app.models.user import User
 from app.routers.auth import get_current_user
 from app.routers.dashboard import templates
-from app.services import two_factor
+from app.services import account_tokens, two_factor
 from app.services.auth_service import _verify_password
 from app.utils import totp
 from app.utils.security import mask_email
@@ -66,12 +67,14 @@ def _render(request: Request, db: Session, user: User, status_code: int = 200, *
         ),
         "codes_total": two_factor.RECOVERY_CODE_COUNT,
         "has_password": bool(user.password_hash),
+        "account_tokens": account_tokens.listed(db, user.email),
+        "now": datetime.now(timezone.utc),
         **extra,
     }
     response = templates.TemplateResponse(
         request, "dashboard/account.html", context, status_code=status_code
     )
-    if "setup_secret" in extra or "recovery_codes" in extra:
+    if "setup_secret" in extra or "recovery_codes" in extra or "new_token" in extra:
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -252,3 +255,36 @@ def two_factor_disable(
         db, current_user.email, keep_token=_current_session_token(request)
     )
     return _render(request, db, current_user, just_disabled=True, signed_out=signed_out)
+
+
+# --- Account tokens (#212) -------------------------------------------------
+# A read token for every website this account can read. Shown once, in the
+# answer to the request that made it, like the recovery codes.
+
+@router.post("/dashboard/account/tokens", response_class=HTMLResponse)
+def account_token_create(
+    request: Request,
+    name: str = Form(""),
+    expires: str = Form(""),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        days = int(expires) if expires else None
+        token, raw = account_tokens.create(db, current_user.email, name, days)
+    except ValueError as e:
+        message = str(e) if isinstance(e, account_tokens.AccountTokenError) else "Choose when the token stops working."
+        return _render(request, db, current_user, status_code=400, token_error=message)
+    logger.info(f"Account token created: id={token.id}, user={mask_email(current_user.email)}")
+    return _render(request, db, current_user, new_token=raw, new_token_name=token.name)
+
+
+@router.post("/dashboard/account/tokens/revoke", response_class=RedirectResponse)
+def account_token_revoke(
+    token_id: int = Form(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if account_tokens.revoke(db, current_user.email, token_id):
+        logger.info(f"Account token revoked: id={token_id}, user={mask_email(current_user.email)}")
+    return RedirectResponse(url="/dashboard/account#tokens", status_code=303)

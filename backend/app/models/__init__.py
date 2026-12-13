@@ -30,6 +30,7 @@ from app.models.annotation import Annotation
 from app.models.block_rule import BlockRule
 from app.models.two_factor_recovery_code import TwoFactorRecoveryCode
 from app.models.web_vital import WebVital
+from app.models.account_token import AccountToken
 
 __all__ = [
     "User",
@@ -43,6 +44,7 @@ __all__ = [
     "BlockRule",
     "TwoFactorRecoveryCode",
     "WebVital",
+    "AccountToken",
     "Session",
     "Website",
     "Pageview",
