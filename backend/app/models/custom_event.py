@@ -8,7 +8,7 @@ Example use case:
 - Goal: Track "Newsletter Signup" conversions
 - Custom Event: Track button_click with properties {button: 'CTA', color: 'blue', position: 'header'}
 """
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Index
+from sqlalchemy import BigInteger, Column, Integer, String, DateTime, ForeignKey, Index
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import func
 from app.database import Base
@@ -45,7 +45,7 @@ class CustomEvent(Base):
 
     __tablename__ = "custom_events"
 
-    id = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True)
     website_id = Column(Integer, ForeignKey("websites.id", ondelete="CASCADE"), nullable=False, index=True)
 
     # Denormalised from websites.user_email so row-level security policies can

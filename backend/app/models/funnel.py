@@ -4,7 +4,7 @@ Funnel models for tracking multi-step user journeys.
 Allows tracking conversion funnels like:
 1. Landing page -> Product page -> Checkout -> Thank you page
 """
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, JSON, Index
+from sqlalchemy import BigInteger, Column, Integer, String, Boolean, DateTime, ForeignKey, JSON, Index
 from sqlalchemy.sql import func
 from app.database import Base
 
@@ -61,7 +61,7 @@ class FunnelEvent(Base):
 
     __tablename__ = "funnel_events"
 
-    id = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True)
     funnel_id = Column(Integer, ForeignKey("funnels.id", ondelete="CASCADE"), nullable=False, index=True)
 
     # Denormalised from websites.user_email so row-level security policies can

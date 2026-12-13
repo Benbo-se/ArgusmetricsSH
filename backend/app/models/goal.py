@@ -3,7 +3,7 @@ Goal model for tracking custom conversion events.
 
 Goals allow users to track specific events like signups, purchases, downloads, etc.
 """
-from sqlalchemy import CheckConstraint, Column, Date, Integer, String, DateTime, ForeignKey, Index, Numeric
+from sqlalchemy import BigInteger, CheckConstraint, Column, Date, Integer, String, DateTime, ForeignKey, Index, Numeric
 from sqlalchemy.sql import func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
@@ -87,7 +87,7 @@ class GoalConversion(Base):
 
     __tablename__ = "goal_conversions"
 
-    id = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True)
     goal_id = Column(Integer, ForeignKey("goals.id", ondelete="CASCADE"), nullable=False, index=True)
     website_id = Column(Integer, ForeignKey("websites.id", ondelete="CASCADE"), nullable=False, index=True)
 
