@@ -215,5 +215,75 @@
         </div>
         {% endif %}
     </div>
+
+    {# Account tokens (#212): one read token for every website this account
+       can read. The raw token is in this response only. #}
+    <div id="tokens" class="bg-white rounded-lg shadow mt-8">
+        <div class="px-6 py-4 border-b border-gray-100">
+            <h2 class="text-lg font-semibold text-gray-900">API tokens for all your websites</h2>
+            <p class="text-sm text-gray-500 mt-0.5">
+                One token that reads the statistics of every website you can
+                see, for a report across clients or a dashboard elsewhere. It
+                acts as you, so it loses a website when you do, and it can
+                only read. A token for a single website is made in that
+                website's settings.
+            </p>
+        </div>
+
+        {% if new_token %}
+        <div class="px-6 py-5 border-b border-gray-100 bg-green-50" x-data="copyButton">
+            <p class="text-sm font-medium text-gray-900">"{{ new_token_name }}" is ready. Copy it now: it is not shown again.</p>
+            <pre id="new-account-token" class="mt-2 bg-white border border-gray-200 rounded-md p-3 text-sm font-mono text-gray-900 overflow-x-auto">{{ new_token }}</pre>
+            <button type="button" @click="copy" data-copy-from="new-account-token"
+                    class="mt-2 px-3 py-1 text-xs font-medium rounded-md bg-blue-600 text-white hover:bg-blue-700">
+                <span x-show="isNotCopied">Copy</span>
+                <span x-show="isCopied">Copied!</span>
+            </button>
+        </div>
+        {% endif %}
+
+        {% if account_tokens %}
+        <ul class="divide-y divide-gray-100">
+            {% for token in account_tokens %}
+            {% set expired = token.expires_at and token.expires_at <= now %}
+            <li class="px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="text-sm font-medium text-gray-900 truncate">{{ token.name }}</p>
+                    <p class="text-xs {{ 'text-red-600' if expired else 'text-gray-500' }}">
+                        Made {{ token.created_at.strftime('%Y-%m-%d') }}
+                        {%- if token.last_used_at %}, last used {{ token.last_used_at.strftime('%Y-%m-%d') }}{% else %}, not used yet{% endif %}
+                        {%- if expired %}. Expired {{ token.expires_at.strftime('%Y-%m-%d') }}{% elif token.expires_at %}. Stops working {{ token.expires_at.strftime('%Y-%m-%d') }}{% endif %}
+                    </p>
+                </div>
+                <form method="post" action="/dashboard/account/tokens/revoke">
+                    <input type="hidden" name="token_id" value="{{ token.id }}">
+                    <button type="submit" class="text-sm font-medium text-red-600 hover:text-red-700">Revoke</button>
+                </form>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        <form method="post" action="/dashboard/account/tokens" class="px-6 py-5 flex flex-col sm:flex-row sm:items-end gap-3 {{ 'border-t border-gray-100' if account_tokens }}">
+            <label class="flex-1 text-sm">
+                <span class="block font-medium text-gray-700 mb-1">Name</span>
+                <input type="text" name="name" required maxlength="255" placeholder="Grafana"
+                       class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+            </label>
+            <label class="text-sm">
+                <span class="block font-medium text-gray-700 mb-1">Stops working</span>
+                <select name="expires" class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                    <option value="90">After 90 days</option>
+                    <option value="30">After 30 days</option>
+                    <option value="365">After a year</option>
+                    <option value="">Never</option>
+                </select>
+            </label>
+            <button type="submit" class="px-4 py-2 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-700">Make a token</button>
+        </form>
+        {% if token_error %}
+        <p class="px-6 pb-5 -mt-2 text-sm text-red-600">{{ token_error }}</p>
+        {% endif %}
+    </div>
 </div>
 {% endblock %}

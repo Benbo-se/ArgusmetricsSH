@@ -1570,6 +1570,9 @@ argus.trackEcommerce('purchase', {
                         <p class="text-gray-700 mb-4">
                             A token belongs to one website. One created to read can only read, and answers 404 for every other website, including others you own. A token can be made to stop working after 30 days, 90 days or a year; after that it is refused like a token that never existed, and the settings page says it has expired. Sending events takes a token of the other kind, see <a href="#server-events" class="text-blue-600 hover:underline">Events from Your Server</a>.
                         </p>
+                        <p class="text-gray-700 mb-4">
+                            To read several websites with one token, for a report across clients or a dashboard in Grafana, make an account token under Account, "API tokens for all your websites". It starts with <code>argacc_</code>, is sent the same way, and reads every website you can see, with your role on each: when you lose a website, so does the token. It can only read, and it can expire like any other. The assistant connection (MCP) still takes a website's own token.
+                        </p>
                         <div class="bg-gray-900 text-gray-100 p-4 rounded-lg mb-6 overflow-x-auto">
                             <pre><code>GET /api/v1/analytics/stats/{website_id}?start_date=&amp;end_date=
 GET /api/v1/analytics/realtime/{website_id}
