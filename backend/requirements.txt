@@ -13,10 +13,10 @@
 # rest, backtracked through every version of an unrelated package, and ended
 # up at a 2010 release of ecdsa whose setup.py uses print as a statement. The
 # error named ecdsa and had nothing to do with it.
-fastapi==0.166.0
+fastapi==0.170.4
 jinja2==3.1.6
-uvicorn[standard]==0.56.0
-python-multipart==0.0.34
+uvicorn[standard]==0.58.0
+python-multipart==0.0.37
 
 # Database
 sqlalchemy==2.1.10
@@ -35,13 +35,13 @@ cryptography==51.0.1
 segno==1.6.6
 
 # Email
-aiosmtplib==5.1.3
+aiosmtplib==5.1.5
 email-validator==2.4.0
 
 # Payments
 
 # Settings & Configuration
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 pydantic==2.14.4
 pydantic-settings==2.16.4
 
@@ -55,7 +55,7 @@ user-agents==2.2.0
 geoip2==4.8.1
 
 # Scheduling
-apscheduler==3.11.3
+apscheduler==3.11.4
 
 # WebSocket (included in fastapi[all])
 websockets==17.4
@@ -72,7 +72,7 @@ websockets==17.4
 # three groups serve its OAuth and client halves, which this application does
 # not use: nothing here makes an outbound request, and opentelemetry-api
 # without an SDK installed is a no-op.
-mcp==2.3.0
+mcp==2.4.1
 
 # Development & Testing
 pytest==9.0.3
